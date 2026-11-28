@@ -321,12 +321,38 @@ async function runHistoryResultsDiagnostic() {
         continue;
       }
 
-      const date = String(item.date).slice(0, 10);
+            const date = String(item.date).slice(0, 10);
       const games = await get("date:" + date, "/fixtures", { date });
-      const fixture = games.find(g => Number(g?.fixture?.id) === id);
+      let fixture = games.find(g => Number(g?.fixture?.id) === id);
 
       if (!fixture) {
-        issue(item, "Partita assente");
+        try {
+          const direct = await get("id:" + id, "/fixtures",
+            { id: String(id) });
+          fixture = direct.find(g => Number(g?.fixture?.id) === id);
+        } catch (error) {
+          console.warn("Ricerca ID non disponibile:", id);
+        }
+      }
+
+      if (!fixture) {
+        const day = Date.parse(date + "T00:00:00Z");
+
+        for (const offset of [-1, 1]) {
+          const nearby = new Date(day + offset * 86400000)
+            .toISOString().slice(0, 10);
+
+          const list = await get("date:" + nearby, "/fixtures",
+            { date: nearby });
+
+          fixture = list.find(g => Number(g?.fixture?.id) === id);
+          if (fixture) break;
+        }
+      }
+
+      if (!fixture) {
+        issue(item, "Partita assente | data " + date +
+          " | " + (item.home || "?") + " - " + (item.away || "?"));
         continue;
       }
       d.found++;
