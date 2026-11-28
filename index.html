@@ -209,7 +209,77 @@
         </span>
       </div>
 
-      <div id="resultsContainer" class="results-grid">
+      <div style="margin:12px 0;">
+  <button type="button" id="v6BackupExport"
+    style="padding:10px;background:#166534;color:white;border-radius:8px;">
+    💾 ESPORTA STORICO V6
+  </button>
+  <p id="v6BackupInfo" class="panel-note"></p>
+</div>
+
+<script>
+(function () {
+  const key = "corner_cards_prediction_history_v1";
+  const info = document.getElementById("v6BackupInfo");
+
+  function read() {
+    const raw = localStorage.getItem(key);
+    const rows = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(rows)) {
+      throw new Error("Formato storico non valido");
+    }
+    return rows;
+  }
+
+  function show() {
+    const rows = read();
+    const verified = rows.filter(x =>
+      x.status === "settled" &&
+      x.source !== "historical-backfill" &&
+      typeof x.won === "boolean" &&
+      Date.parse(x.createdAt) < Date.parse(x.date)
+    ).length;
+    info.textContent = "Record: " + rows.length +
+      " | Pre-match verificati: " + verified;
+    return rows;
+  }
+
+  document.getElementById("v6BackupExport")
+    .addEventListener("click", function () {
+      try {
+        const rows = show();
+        if (!rows.length) {
+          info.textContent = "Nessuno storico da esportare.";
+          return;
+        }
+
+        const blob = new Blob(
+          [JSON.stringify(rows)],
+          { type: "application/json" }
+        );
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "V6-storico-" +
+          new Date().toISOString().replace(/[:.]/g, "-") +
+          ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        info.textContent += " | Download richiesto";
+      } catch (e) {
+        info.textContent = "Errore backup: " + e.message;
+      }
+    });
+
+  try {
+    show();
+  } catch (e) {
+    info.textContent = "Errore lettura: " + e.message;
+  }
+})();
+</script>
         <div class="empty-state">
           ⚽ Nessuna ricerca effettuata.
         </div>
