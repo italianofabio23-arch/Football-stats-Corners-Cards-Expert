@@ -49,17 +49,71 @@ function loadPredictionHistory() {
 
 function savePredictionHistory(history) {
   try {
+    if (!Array.isArray(history)) {
+      throw new Error("Storico non valido");
+    }
+
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    const existing = raw === null ? [] : JSON.parse(raw);
+
+    if (!Array.isArray(existing)) {
+      throw new Error("Storico esistente non valido");
+    }
+
+    const merged = existing.slice();
+    const indexes = new Map();
+
+    merged.forEach((item, i) => {
+      if (item?.id) indexes.set(item.id, i);
+    });
+
+    for (const item of history) {
+      if (!item?.id) continue;
+
+      if (!indexes.has(item.id)) {
+        indexes.set(item.id, merged.length);
+        merged.push(item);
+        continue;
+      }
+
+      const i = indexes.get(item.id);
+      const old = merged[i];
+
+      if (old.status === "settled") continue;
+
+      if (old.status === "pending" &&
+          item.status === "settled" &&
+          Number.isInteger(item.result) &&
+          item.result >= 0 &&
+          Number.isFinite(Number(old.line)) &&
+          item.won === (item.result > Number(old.line))) {
+        merged[i] = {
+          ...old,
+          result: item.result,
+          won: item.won,
+          status: "settled",
+          settledAt: item.settledAt
+        };
+      }
+    }
+
     localStorage.setItem(
       HISTORY_STORAGE_KEY,
-      JSON.stringify(history)
+      JSON.stringify(merged)
     );
+
   } catch (error) {
-    console.warn(
-      "Errore salvataggio storico:",
-      error
-    );
+    console.warn("Errore salvataggio storico:", error);
+
+    const info = document.getElementById("v6BackupInfo");
+    if (info) {
+      info.textContent = "ATTENZIONE: storico non salvato. " +
+        error.message;
+    }
+
+    throw error;
   }
-}
+                         }
 
 function getBestHistoryMarket(markets) {
   if (!Array.isArray(markets) || !markets.length) {
