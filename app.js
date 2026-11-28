@@ -2591,7 +2591,30 @@ return pick.score - difficultyPenalty;
   aiMarketOptions.forEach((option) => {
     const match = option.match;
     const matchKey = `${match.home}|${match.away}|${match.date || ""}`;
+    const anomalyPrefixes = {
+      corner: "Corner Totali FT Over ",
+      "corner-home": "Corner Casa FT Over ",
+      "corner-away": "Corner Ospite FT Over ",
+      cards: "Cartellini gialli Totali FT Over ",
+      "cards-home": "Cartellini gialli Casa FT Over ",
+      "cards-away": "Cartellini gialli Ospite FT Over "
+    };
 
+    const prefix = anomalyPrefixes[option.type];
+
+    const confirmedAnomaly = prefix &&
+      (match.realAnomalies || []).find(a =>
+        a.label === prefix + option.line &&
+        a.leagueConfirmed === true &&
+        a.leagueN >= 25 &&
+        a.homeN >= 8 &&
+        a.awayN >= 8 &&
+        a.frequency >= 75
+      );
+
+    if (!confirmedAnomaly) return;
+
+    option.confirmedAnomaly = confirmedAnomaly;
     if (aiUsedMatches.has(matchKey)) return;
 
 
