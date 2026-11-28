@@ -280,6 +280,162 @@
   }
 })();
 </script>
+                  <div style="margin:12px 0;">
+  <button type="button" id="v6BackupImport"
+    style="padding:10px;background:#1d4ed8;color:white;border-radius:8px;">
+    📂 IMPORTA STORICO V6
+  </button>
+
+  <input type="file" id="v6BackupFile"
+    accept=".json,application/json" hidden>
+
+  <p id="v6ImportInfo" class="panel-note"></p>
+</div>
+
+<script>
+(function () {
+  const key = "corner_cards_prediction_history_v1";
+  const input = document.getElementById("v6BackupFile");
+  const info = document.getElementById("v6ImportInfo");
+
+  function mergeV6History(current, incoming) {
+    const types = ["corner", "cards", "corner-home",
+      "corner-away", "cards-home", "cards-away"];
+
+    function valid(x) {
+      if (!x || typeof x !== "object" ||
+          typeof x.id !== "string" || !x.id ||
+          !Number.isSafeInteger(Number(x.fixtureId)) ||
+          Number(x.fixtureId) <= 0 ||
+          !types.includes(x.type) ||
+          typeof x.line !== "number" ||
+          !Number.isFinite(x.line) || x.line < 0 ||
+          !Number.isFinite(Date.parse(x.date)) ||
+          !["pending", "settled"].includes(x.status)) {
+        return false;
+      }
+
+      if (x.status === "settled" &&
+          (!Number.isInteger(x.result) || x.result < 0 ||
+           x.won !== (x.result > x.line))) {
+        return false;
+      }
+
+      if (x.source === "historical-backfill") {
+        return x.status === "settled";
+      }
+
+      return typeof x.probability === "number" &&
+        x.probability >= 0 && x.probability <= 100 &&
+        Number.isFinite(Date.parse(x.createdAt)) &&
+        Date.parse(x.createdAt) < Date.parse(x.date);
+    }
+
+    function keyOf(x) {
+      return Number(x.fixtureId) + "|" + x.type + "|" + x.line;
+    }
+
+    function rank(x) {
+      if (!valid(x)) return 0;
+      if (x.source === "historical-backfill") return 1;
+      return x.status === "settled" ? 3 : 2;
+    }
+
+    if (!Array.isArray(current) ||
+        !Array.isArray(incoming) ||
+        !incoming.length ||
+        !incoming.every(valid)) {
+      throw new Error("Backup non valido: storico invariato");
+    }
+
+    const rows = current.slice();
+    const indexes = new Map();
+
+    rows.forEach((x, i) => {
+      if (!x || typeof x !== "object") return;
+
+      const k = keyOf(x);
+
+      if (!indexes.has(k) ||
+          rank(x) > rank(rows[indexes.get(k)])) {
+        indexes.set(k, i);
+      }
+    });
+
+    let added = 0;
+    let upgraded = 0;
+
+    for (const x of incoming) {
+      const k = keyOf(x);
+
+      if (!indexes.has(k)) {
+        indexes.set(k, rows.length);
+        rows.push(x);
+        added++;
+      } else {
+        const i = indexes.get(k);
+
+        if (rank(x) > rank(rows[i])) {
+          rows[i] = x;
+          upgraded++;
+        }
+      }
+    }
+
+    return { rows, added, upgraded };
+  }
+
+  document.getElementById("v6BackupImport")
+    .addEventListener("click", () => input.click());
+
+  input.addEventListener("change", async () => {
+    try {
+      const file = input.files[0];
+      if (!file) return;
+
+      const incoming = JSON.parse(await file.text());
+
+      if (document.getElementById("searchBtn")?.disabled ||
+          (typeof historyUpdateInFlight !== "undefined" &&
+           historyUpdateInFlight)) {
+        throw new Error("Analisi in corso. Riprova dopo.");
+      }
+
+      const current = JSON.parse(
+        localStorage.getItem(key) || "[]"
+      );
+
+      const merged = mergeV6History(current, incoming);
+
+      localStorage.setItem(
+        key, JSON.stringify(merged.rows)
+      );
+
+      info.textContent =
+        "Importazione completata" +
+        " | Nuovi: " + merged.added +
+        " | Aggiornati: " + merged.upgraded +
+        " | Totale: " + merged.rows.length;
+
+      const verified = merged.rows.filter(x =>
+        x.status === "settled" &&
+        x.source !== "historical-backfill" &&
+        typeof x.won === "boolean" &&
+        Date.parse(x.createdAt) < Date.parse(x.date)
+      ).length;
+
+      document.getElementById("v6BackupInfo").textContent =
+        "Record: " + merged.rows.length +
+        " | Pre-match verificati: " + verified;
+
+    } catch (error) {
+      info.textContent = "Errore importazione: " + error.message;
+    } finally {
+      input.value = "";
+    }
+  });
+})();
+      </script>
                   <div id="resultsContainer" class="results-grid">
         <div class="empty-state">
           ⚽ Nessuna ricerca effettuata.
