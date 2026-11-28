@@ -2115,6 +2115,71 @@ const anomalyCount = anomalyMatches.reduce(
   (sum, m) => sum + m.realAnomalies.length, 0
 );
 
+// V6 STUDIO - ESPORTAZIONE ANOMALIE REALI
+try {
+  const studioAnomalies = anomalyMatches.flatMap(m => {
+    const raw = m.raw || m;
+    const fixtureId = Number(raw?.fixture?.id);
+    const date = raw?.fixture?.date;
+    const kickoff = Date.parse(date || "");
+
+    const status = String(
+      raw?.fixture?.status?.short || ""
+    ).toUpperCase();
+
+    if (
+      !Number.isSafeInteger(fixtureId) ||
+      fixtureId <= 0 ||
+      !Number.isFinite(kickoff) ||
+      kickoff <= Date.now() ||
+      !["NS", "TIMED", "SCHEDULED"].includes(status)
+    ) return [];
+
+    return m.realAnomalies.filter(a =>
+      a.leagueConfirmed === true &&
+      a.homeN >= 8 &&
+      a.awayN >= 8 &&
+      a.leagueN >= 25 &&
+      Number.isFinite(a.frequency) &&
+      a.frequency >= 75 &&
+      a.frequency <= 100 &&
+      Number.isFinite(a.leagueFrequency) &&
+      Number.isFinite(a.leagueGap) &&
+      a.leagueGap >= 15
+    ).map(a => ({
+      fixtureId,
+      date,
+      home: m.home,
+      away: m.away,
+      league: m.league,
+      market: a.label,
+      strength: a.frequency,
+      homeHits: a.homeHits,
+      homeSamples: a.homeN,
+      awayHits: a.awayHits,
+      awaySamples: a.awayN,
+      leagueFrequency: a.leagueFrequency,
+      leagueSamples: a.leagueN,
+      difference: a.leagueGap,
+      h2hFrequency: a.h2hFrequency,
+      h2hSamples: a.h2hN,
+      source: "V6 CORNER & CARDS"
+    }));
+  });
+
+  localStorage.setItem(
+    "v6_studio_corner_anomalies_v1",
+    JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      anomalies: studioAnomalies
+    })
+  );
+
+} catch (error) {
+  console.warn("V6 Studio Anomalie Corner:", error);
+}
+
+  
 const anomalyScannerHTML = `
   <article class="match-card">
 
