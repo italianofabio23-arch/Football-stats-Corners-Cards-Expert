@@ -4366,6 +4366,52 @@ function buildPenaltyVarProfile(samples) {
     sufficientData: total >= 8
   };
 }
+let penaltyVarRequests = 0;
+const PENALTY_VAR_MAX_REQUESTS = 12;
+
+async function buildHistoricalPenaltyVar(fixtures) {
+  const samples = [];
+  const seen = new Set();
+
+  const finished = (fixtures || [])
+    .filter(g =>
+      g?.fixture?.status?.short === "FT" &&
+      Date.parse(g?.fixture?.date) < Date.now()
+    )
+    .sort((a, b) =>
+      Date.parse(b.fixture.date) -
+      Date.parse(a.fixture.date)
+    )
+    .slice(0, 12);
+
+  for (const game of finished) {
+    const id = Number(game.fixture.id);
+
+    if (!Number.isSafeInteger(id) ||
+        id <= 0 || seen.has(id)) continue;
+
+    seen.add(id);
+
+    if (!fixtureEventsCache.has(id)) {
+      if (penaltyVarRequests >=
+          PENALTY_VAR_MAX_REQUESTS) break;
+
+      penaltyVarRequests++;
+    }
+
+    try {
+      const events = await fetchFixtureEvents(id);
+      const parsed = parsePenaltyVarEvents(events);
+
+      if (parsed) samples.push(parsed);
+
+    } catch (error) {
+      console.warn("Storico eventi:", id);
+    }
+  }
+
+  return buildPenaltyVarProfile(samples);
+}
 // ==========================================
 // V6 CORNER & CARDS - DATI GIOCATORI
 // ==========================================
