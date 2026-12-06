@@ -4984,6 +4984,45 @@ async function buildRefereeAnomalyProfile(
     return null;
   }
 }
+// RED CARD DETECTOR V1
+function buildRedCardDetector(profile) {
+  const samples = profile?.samples || [];
+
+  const valid = samples.filter(s =>
+    Number.isInteger(s.realRedFor) &&
+    Number.isInteger(s.realRedAgainst) &&
+    s.realRedFor >= 0 &&
+    s.realRedAgainst >= 0
+  );
+
+  const total = valid.length;
+
+  const redMatches = valid.filter(s =>
+    s.realRedFor + s.realRedAgainst > 0
+  ).length;
+
+  const homeRed = valid.filter(s =>
+    s.realRedFor > 0
+  ).length;
+
+  const awayRed = valid.filter(s =>
+    s.realRedAgainst > 0
+  ).length;
+
+  return {
+    sampleSize: total,
+    redMatches,
+    homeRed,
+    awayRed,
+    redRate: total
+      ? redMatches / total * 100 : null,
+    homeRate: total
+      ? homeRed / total * 100 : null,
+    awayRate: total
+      ? awayRed / total * 100 : null,
+    sufficientData: total >= 8
+  };
+}
 function summarizeRefereeProfile(profile) {
 
   if (!profile) return null;
