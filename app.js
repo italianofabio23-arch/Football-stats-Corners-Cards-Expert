@@ -6178,6 +6178,17 @@ const yellowCardCandidates = [
   homeAnomalyProfile,
   awayAnomalyProfile
 );
+    const redHome = buildRedCardDetector({
+  samples: homeAnomalyProfile?.anomalySamples || []
+});
+
+const redAway = buildRedCardDetector({
+  samples: awayAnomalyProfile?.anomalySamples || []
+});
+
+const redCardCandidate = [redHome, redAway].some(
+  p => p.sufficientData && p.redRate >= 30
+);
 let redCardLeague = null;
 if (realAnomalies.length > 0) {
 
