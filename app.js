@@ -4264,6 +4264,64 @@ async function fetchFixtureEvents(fixtureId) {
     return null;
   }
     }
+function parsePenaltyVarEvents(events) {
+  if (!Array.isArray(events) || !events.length) {
+    return null;
+  }
+
+  const normalize = value =>
+    String(value || "").trim().toLowerCase();
+
+  const result = {
+    penaltyScored: 0,
+    penaltyMissed: 0,
+    varPenaltyConfirmed: 0,
+    varPenaltyCancelled: 0,
+    varEvents: 0
+  };
+
+  const seen = new Set();
+
+  for (const event of events) {
+    const type = normalize(event.type);
+    const detail = normalize(event.detail);
+
+    const key = JSON.stringify([
+      event.time,
+      event.team?.id,
+      event.player?.id,
+      type,
+      detail
+    ]);
+
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    if (type === "goal") {
+      if (detail === "penalty") {
+        result.penaltyScored++;
+      }
+
+      if (detail === "missed penalty") {
+        result.penaltyMissed++;
+      }
+    }
+
+    if (type === "var") {
+      result.varEvents++;
+
+      if (detail === "penalty confirmed") {
+        result.varPenaltyConfirmed++;
+      }
+
+      if (detail === "penalty cancelled") {
+        result.varPenaltyCancelled++;
+      }
+    }
+  }
+
+  return result;
+}
 // ==========================================
 // V6 CORNER & CARDS - DATI GIOCATORI
 // ==========================================
