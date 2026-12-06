@@ -6061,7 +6061,24 @@ async function buildTeamCornerCardProfile(
           homeId,
           awayId
         );
-if (updateHistory) {
+const validCornerHistory = [homeId, awayId].every(
+  teamId => {
+    const row = statistics.find(
+      r => Number(r?.team?.id) === teamId
+    );
+
+    const value = row?.statistics?.find(
+      s => s.type === "Corner Kicks"
+    )?.value;
+
+    return value != null &&
+      value !== "" &&
+      Number.isInteger(Number(value)) &&
+      Number(value) >= 0;
+  }
+);
+
+if (updateHistory && validCornerHistory) {
   backfillCornerHistoryFromFixture(game, parsed);
 }
       const isHome = homeId === id;
