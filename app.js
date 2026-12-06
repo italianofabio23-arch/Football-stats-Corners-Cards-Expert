@@ -5176,7 +5176,8 @@ async function buildRefereeAnomalyProfile(
     return {
       referee,
       sampleSize: samples.length,
-      samples
+      samples,
+penaltyVar: await buildHistoricalPenaltyVar(fixtures)
     };
 
   })();
@@ -6502,6 +6503,8 @@ if (refereeAnalysis) {
     // RED CARD DETECTOR V1
   refereeAnalysis.redCardDetector =
     buildRedCardDetector(refereeProfile);
+    refereeAnalysis.penaltyVar =
+    refereeProfile?.penaltyVar || null;
 }
 
   } catch (error) {
