@@ -7736,3 +7736,54 @@ const leagueAverage =
 };
 }
 
+// V76.1 - AUTOMATIC STORAGE RECOVERY
+
+async function v76AutomaticStorageRecovery() {
+  const info = document.createElement("div");
+
+  info.id = "v76StorageStatus";
+  info.style.padding = "10px";
+  info.style.fontSize = "14px";
+  info.style.color = "#fbbf24";
+
+  resultsInfo.after(info);
+
+  info.textContent =
+    "⏳ V76.1 - Controllo memoria...";
+
+  try {
+    await openV76Database();
+
+    await v76MigrateCache("V76_FIXTURE_STATS");
+    await v76MigrateCache("V76_TEAM_HISTORY");
+
+    if (
+      localStorage.getItem("V76_FIXTURE_STATS") !== null ||
+      localStorage.getItem("V76_TEAM_HISTORY") !== null
+    ) {
+      throw new Error("Migrazione non completata");
+    }
+
+    const history = loadPredictionHistory();
+
+    savePredictionHistory(history);
+
+    info.style.color = "#22c55e";
+
+    info.textContent =
+      "🟢 V76.1 - IndexedDB OK | " +
+      "Migrazione OK | Storico OK: " +
+      history.length + " record";
+
+  } catch (error) {
+    info.style.color = "#ef4444";
+
+    info.textContent =
+      "🔴 V76.1 - Errore memoria: " +
+      error.message;
+
+    console.warn("Storage Recovery:", error);
+  }
+}
+
+v76AutomaticStorageRecovery();
