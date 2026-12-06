@@ -23,7 +23,80 @@ let selectedDays = 1;
 // ======================================================
 
 const HISTORY_STORAGE_KEY = "corner_cards_prediction_history_v1";
+// V76.1 - INDEXEDDB STORAGE ENGINE
 
+let v76DatabasePromise = null;
+
+function openV76Database() {
+  if (v76DatabasePromise) {
+    return v76DatabasePromise;
+  }
+
+  v76DatabasePromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(
+      "V76_SMART_HISTORY_DB", 1
+    );
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+
+      if (!db.objectStoreNames.contains("cache")) {
+        db.createObjectStore("cache");
+      }
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+
+      db.onversionchange = () => {
+        db.close();
+        v76DatabasePromise = null;
+      };
+
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      reject(request.error);
+    };
+  }).catch(error => {
+    v76DatabasePromise = null;
+    throw error;
+  });
+
+  return v76DatabasePromise;
+}
+
+async function v76ReadStorage(key) {
+  const db = await openV76Database();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("cache", "readonly");
+    const request = tx.objectStore("cache").get(key);
+
+    request.onsuccess = () => {
+      resolve(request.result || {});
+    };
+
+    request.onerror = () => {
+      reject(request.error);
+    };
+  });
+}
+
+async function v76WriteStorage(key, value) {
+  const db = await openV76Database();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("cache", "readwrite");
+
+    tx.objectStore("cache").put(value, key);
+
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 function loadPredictionHistory() {
   try {
     const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
