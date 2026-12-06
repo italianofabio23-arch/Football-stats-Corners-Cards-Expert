@@ -4322,6 +4322,50 @@ function parsePenaltyVarEvents(events) {
 
   return result;
 }
+function buildPenaltyVarProfile(samples) {
+  const valid = (samples || []).filter(
+    s => s && Number.isInteger(s.penaltyScored)
+  );
+
+  const total = valid.length;
+
+  const rate = condition => total
+    ? Math.round(
+        valid.filter(condition).length /
+        total * 1000
+      ) / 10
+    : null;
+
+  return {
+    sampleSize: total,
+
+    penaltyRate: rate(s =>
+      s.penaltyScored + s.penaltyMissed > 0
+    ),
+
+    penaltyScoredRate: rate(s =>
+      s.penaltyScored > 0
+    ),
+
+    penaltyMissedRate: rate(s =>
+      s.penaltyMissed > 0
+    ),
+
+    varRate: rate(s =>
+      s.varEvents > 0
+    ),
+
+    varPenaltyRate: rate(s =>
+      s.varPenaltyConfirmed > 0
+    ),
+
+    varCancelledRate: rate(s =>
+      s.varPenaltyCancelled > 0
+    ),
+
+    sufficientData: total >= 8
+  };
+}
 // ==========================================
 // V6 CORNER & CARDS - DATI GIOCATORI
 // ==========================================
