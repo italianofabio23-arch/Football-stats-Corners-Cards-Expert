@@ -6295,6 +6295,21 @@ return {
   realAnomalies,
   refereeName,
   refereeAnalysis,
+    // RED CARD TEAM INTELLIGENCE
+  redCardAnalysis: {
+    home: buildRedCardDetector({
+      samples:
+        homeAnomalyProfile?.anomalySamples || []
+    }),
+
+    away: buildRedCardDetector({
+      samples:
+        awayAnomalyProfile?.anomalySamples || []
+    }),
+
+    referee:
+      refereeAnalysis?.redCardDetector || null
+  },
 anomalyDebug: {
   homeFound: homeAnomalyFixtures.length,
   awayFound: awayAnomalyFixtures.length,
