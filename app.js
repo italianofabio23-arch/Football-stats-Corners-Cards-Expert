@@ -4864,7 +4864,7 @@ const recentFixtures = Array.isArray(fixtures)
   }
 
   const candidateCacheKey =
-    "yellow_candidates_v2_" +
+    "yellow_candidates_v3_" +
     teamId + "_" +
     recentFixtures
       .map(game => game.fixture.id)
@@ -4912,7 +4912,16 @@ const recentFixtures = Array.isArray(fixtures)
       );
     })
   );
-
+if (
+  v6SearchMetrics?.guardianStop ||
+  recentFixtures.length < 6 ||
+  fixtureResults.some(
+    result => !Array.isArray(result) ||
+      result.length === 0
+  )
+) {
+  return [];
+}
   fixtureResults
     .flat()
     .forEach((player) => {
