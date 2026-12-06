@@ -5760,17 +5760,48 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 }
   async function fetchRecentTeamFixtures(teamId, last = 6) {
   const id = Number(teamId);
-  const limit = Math.max(1, Math.min(24, Math.floor(Number(last) || 6)));
+  const limit = Math.max(
+    1, Math.min(24, Math.floor(Number(last) || 6))
+  );
 
   if (!Number.isSafeInteger(id) || id <= 0) {
     return [];
   }
 
   const cacheKey = id + "-" + limit;
+  const storageKey = "V76_TEAM_HISTORY";
+  const maxAge = 6 * 60 * 60 * 1000;
+
   const cached = recentFixturesCache.get(cacheKey);
 
   if (cached && Date.now() < cached.expiresAt) {
     return cached.request;
+  }
+
+  function readHistory() {
+    try {
+      return JSON.parse(
+        localStorage.getItem(storageKey) || "{}"
+      ) || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  const saved = readHistory()[cacheKey];
+
+  if (
+    saved &&
+    Date.now() - saved.savedAt < maxAge &&
+    Array.isArray(saved.fixtures) &&
+    saved.fixtures.length > 0
+  ) {
+    recentFixturesCache.set(cacheKey, {
+      expiresAt: saved.savedAt + maxAge,
+      request: Promise.resolve(saved.fixtures)
+    });
+
+    return saved.fixtures;
   }
 
   const entry = { expiresAt: Infinity };
@@ -5785,7 +5816,9 @@ async function buildH2HAnomalySamples(homeId, awayId) {
     });
 
     if (!response.ok) {
-      throw new Error("Storico squadra HTTP " + response.status);
+      throw new Error(
+        "Storico squadra HTTP " + response.status
+      );
     }
 
     const data = await response.json();
@@ -5794,13 +5827,28 @@ async function buildH2HAnomalySamples(homeId, awayId) {
       throw new Error("Errore API storico squadra");
     }
 
+    const seen = new Set();
+
     return Array.isArray(data.response)
-      ? data.response
-          .filter(g => g?.fixture?.status?.short === "FT")
-          .sort((a, b) =>
-            Number(b.fixture.timestamp) -
-            Number(a.fixture.timestamp)
-          )
+      ? data.response.filter(game => {
+          const fid = Number(game?.fixture?.id);
+          const time = Number(game?.fixture?.timestamp);
+
+          if (
+            !Number.isSafeInteger(fid) ||
+            fid <= 0 ||
+            seen.has(fid) ||
+            game?.fixture?.status?.short !== "FT" ||
+            !(time > 0 && time * 1000 < Date.now())
+          ) return false;
+
+          seen.add(fid);
+          return true;
+        })
+        .sort((a, b) =>
+          b.fixture.timestamp - a.fixture.timestamp
+        )
+        .slice(0, limit)
       : [];
   })();
 
@@ -5809,13 +5857,42 @@ async function buildH2HAnomalySamples(homeId, awayId) {
   try {
     const fixtures = await entry.request;
 
-    if (fixtures.length === 0) {
+    if (!fixtures.length) {
       recentFixturesCache.delete(cacheKey);
-    } else {
-      entry.expiresAt = Date.now() + 10 * 60 * 1000;
+      return [];
+    }
+
+    entry.expiresAt = Date.now() + maxAge;
+
+    try {
+      const history = readHistory();
+
+      history[cacheKey] = {
+        savedAt: Date.now(),
+        fixtures
+      };
+
+      const compact = Object.fromEntries(
+        Object.entries(history)
+          .filter(([key, value]) =>
+            Date.now() - value.savedAt < maxAge
+          )
+          .sort((a, b) =>
+            b[1].savedAt - a[1].savedAt
+          )
+          .slice(0, 24)
+      );
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(compact)
+      );
+    } catch (error) {
+      console.warn("Smart Team History:", error);
     }
 
     return fixtures;
+
   } catch (error) {
     recentFixturesCache.delete(cacheKey);
     throw error;
