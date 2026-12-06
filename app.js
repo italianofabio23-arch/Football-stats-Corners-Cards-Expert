@@ -7960,7 +7960,20 @@ v86CornerExportBtn.style.cssText =
 searchBtn.after(v86CornerExportBtn);
 
 searchBtn.addEventListener("click", () => {
+
   v86CornerReport = null;
+
+  v86CornerExportBtn.textContent =
+    "⏳ IN ATTESA DI ANALISI";
+
+  try {
+    localStorage.removeItem(
+      "v86_studio_referee_feed_v1"
+    );
+  } catch (error) {
+    console.warn("V86 Sync Reset:", error);
+  }
+
 }, true);
 
 function v86CaptureCornerReport(matches) {
