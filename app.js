@@ -8015,6 +8015,29 @@ function v86CaptureCornerReport(matches) {
     generatedAt: new Date().toISOString(),
     matches: rows
   };
+    // V86.1 - AUTOMATIC STUDIO SYNC
+
+  try {
+    localStorage.setItem(
+      "v86_studio_referee_feed_v1",
+      JSON.stringify(v86CornerReport)
+    );
+
+    v86CornerExportBtn.textContent =
+      "🟢 STUDIO SINCRONIZZATA - ESPORTA";
+
+    console.log(
+      "V86 Auto Sync:",
+      v86CornerReport.matches.length
+    );
+
+  } catch (error) {
+
+    v86CornerExportBtn.textContent =
+      "🟠 SYNC NON RIUSCITA - ESPORTA JSON";
+
+    console.warn("V86 Auto Sync:", error);
+  }
 }
 
 v86CornerExportBtn.onclick = () => {
