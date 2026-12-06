@@ -6190,7 +6190,7 @@ const redCardCandidate = [redHome, redAway].some(
   p => p.sufficientData && p.redRate >= 30
 );
 let redCardLeague = null;
-if (realAnomalies.length > 0) {
+if (realAnomalies.length > 0 || redCardCandidate) {
 
   try {
 
@@ -6244,7 +6244,7 @@ const hasCardAnomalies = realAnomalies.some(a =>
   /cartellini|espulsioni/i.test(a.label)
 );
 
-if (refereeName && hasCardAnomalies) {
+if (refereeName && (hasCardAnomalies || redCardCandidate)) {
 
   try {
 
