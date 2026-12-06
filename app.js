@@ -6362,8 +6362,8 @@ async function enrichMatchWithCornerCardData(match) {
     fetchRecentTeamFixtures(awayTeamId, 24)
   ]);
 
-const homeFixtures = homeHistory.slice(0, 8);
-const awayFixtures = awayHistory.slice(0, 8);
+const homeFixtures = homeHistory.slice(0, 20);
+const awayFixtures = awayHistory.slice(0, 20);
 
 const homeAnomalyFixtures = homeHistory.filter(
   game => Number(game?.teams?.home?.id) === homeTeamId
