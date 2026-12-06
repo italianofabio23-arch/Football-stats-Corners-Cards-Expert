@@ -2115,24 +2115,43 @@ const upcomingMatches = matches.filter((match) => {
 
 const enrichedMatches = [];
 
-for (let i = 0; i < upcomingMatches.length; i += 2) {
-  const batch = upcomingMatches.slice(i, i + 2);
+for (let i = 0; i < upcomingMatches.length; i++) {
 
-  const batchResults = await Promise.all(
-    batch.map((match) =>
-      enrichMatchWithCornerCardData(match)
-    )
+  if (v6SearchMetrics?.guardianStop) {
+    break;
+  }
+
+  const analyzed = await enrichMatchWithCornerCardData(
+    upcomingMatches[i]
   );
 
-  enrichedMatches.push(...batchResults);
+  if (v6SearchMetrics?.guardianStop) {
+    break;
+  }
+
+  enrichedMatches.push(analyzed);
+}
+
+if (v6SearchMetrics?.guardianStop) {
+
+  leagueAnomalySamplesCache.clear();
+  refereeAnomalyCache.clear();
+  anomalyCacheRefreshAt = 0;
+
+  showEmpty(
+    "🛡️ API Guardian: scansione incompleta. " +
+    "Statistiche recuperate conservate. " +
+    "Nessun nuovo pronostico pubblicato."
+  );
+
+  return;
 }
 
 matches = enrichedMatches;
-  // Salva automaticamente i pronostici nello storico
+
 matches.forEach((match) => {
   recordPredictionHistory(match);
 });
-  // Aggiorna automaticamente gli esiti dello storico
 
 try {
   await updatePredictionHistoryResults();
