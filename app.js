@@ -5892,8 +5892,11 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 
   return samples;
 }
-  async function fetchRecentTeamFixtures(teamId, last = 6) {
+  // V76.1 - SMART TEAM HISTORY DATABASE
+
+async function fetchRecentTeamFixtures(teamId, last = 6) {
   const id = Number(teamId);
+
   const limit = Math.max(
     1, Math.min(24, Math.floor(Number(last) || 6))
   );
@@ -5904,6 +5907,7 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 
   const cacheKey = id + "-" + limit;
   const storageKey = "V76_TEAM_HISTORY";
+  const key = storageKey + ":" + cacheKey;
   const maxAge = 6 * 60 * 60 * 1000;
 
   const cached = recentFixturesCache.get(cacheKey);
@@ -5912,35 +5916,37 @@ async function buildH2HAnomalySamples(homeId, awayId) {
     return cached.request;
   }
 
-  function readHistory() {
-    try {
-      return JSON.parse(
-        localStorage.getItem(storageKey) || "{}"
-      ) || {};
-    } catch (error) {
-      return {};
-    }
-  }
-
-  const saved = readHistory()[cacheKey];
-
-  if (
-    saved &&
-    Date.now() - saved.savedAt < maxAge &&
-    Array.isArray(saved.fixtures) &&
-    saved.fixtures.length > 0
-  ) {
-    recentFixturesCache.set(cacheKey, {
-      expiresAt: saved.savedAt + maxAge,
-      request: Promise.resolve(saved.fixtures)
-    });
-
-    return saved.fixtures;
-  }
-
   const entry = { expiresAt: Infinity };
 
   entry.request = (async () => {
+
+    let saved = null;
+
+    try {
+      await v76MigrateCache(storageKey);
+      saved = await v76ReadStorage(key);
+    } catch (error) {
+      console.warn("Migrazione squadre:", error);
+
+      try {
+        saved = JSON.parse(
+          localStorage.getItem(storageKey) || "{}"
+        )[cacheKey];
+      } catch (error) {
+        saved = null;
+      }
+    }
+
+    if (
+      saved &&
+      Date.now() - saved.savedAt < maxAge &&
+      Array.isArray(saved.fixtures) &&
+      saved.fixtures.length > 0
+    ) {
+      entry.expiresAt = saved.savedAt + maxAge;
+      return saved.fixtures;
+    }
+
     const url = BACKEND +
       "/api/football?path=/fixtures&team=" + id +
       "&last=" + limit + "&status=FT";
@@ -5963,7 +5969,7 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 
     const seen = new Set();
 
-    return Array.isArray(data.response)
+    const fixtures = Array.isArray(data.response)
       ? data.response.filter(game => {
           const fid = Number(game?.fixture?.id);
           const time = Number(game?.fixture?.timestamp);
@@ -5984,6 +5990,21 @@ async function buildH2HAnomalySamples(homeId, awayId) {
         )
         .slice(0, limit)
       : [];
+
+    if (fixtures.length > 0) {
+      entry.expiresAt = Date.now() + maxAge;
+
+      try {
+        await v76WriteStorage(key, {
+          savedAt: Date.now(),
+          fixtures
+        });
+      } catch (error) {
+        console.warn("IndexedDB squadre:", error);
+      }
+    }
+
+    return fixtures;
   })();
 
   recentFixturesCache.set(cacheKey, entry);
@@ -5993,36 +6014,6 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 
     if (!fixtures.length) {
       recentFixturesCache.delete(cacheKey);
-      return [];
-    }
-
-    entry.expiresAt = Date.now() + maxAge;
-
-    try {
-      const history = readHistory();
-
-      history[cacheKey] = {
-        savedAt: Date.now(),
-        fixtures
-      };
-
-      const compact = Object.fromEntries(
-        Object.entries(history)
-          .filter(([key, value]) =>
-            Date.now() - value.savedAt < maxAge
-          )
-          .sort((a, b) =>
-            b[1].savedAt - a[1].savedAt
-          )
-          .slice(0, 24)
-      );
-
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify(compact)
-      );
-    } catch (error) {
-      console.warn("Smart Team History:", error);
     }
 
     return fixtures;
@@ -6031,7 +6022,7 @@ async function buildH2HAnomalySamples(homeId, awayId) {
     recentFixturesCache.delete(cacheKey);
     throw error;
   }
-  }
+            }
 function averageValues(values) {
   const valid = values.filter((value) =>
     Number.isFinite(Number(value))
