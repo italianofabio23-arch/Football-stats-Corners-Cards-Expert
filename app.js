@@ -7939,3 +7939,125 @@ async function v76AutomaticStorageRecovery() {
 }
 
 v76AutomaticStorageRecovery();
+// V86 - CORNER REFEREE STUDIO EXPORT
+
+let v86CornerReport = null;
+
+const v86CornerExportBtn =
+  document.createElement("button");
+
+v86CornerExportBtn.type = "button";
+
+v86CornerExportBtn.textContent =
+  "📺 ESPORTA CORNER & REFEREE STUDIO";
+
+v86CornerExportBtn.style.cssText =
+  "width:100%;padding:14px;" +
+  "background:#b91c1c;color:white;" +
+  "border:0;border-radius:10px;" +
+  "font-weight:bold;margin:12px 0;";
+
+searchBtn.after(v86CornerExportBtn);
+
+searchBtn.addEventListener("click", () => {
+  v86CornerReport = null;
+}, true);
+
+function v86CaptureCornerReport(matches) {
+
+  const rows = matches.flatMap(m => {
+
+    const raw = m.raw || m;
+    const fixture = raw.fixture;
+    const fixtureId = Number(fixture?.id);
+
+    if (
+      !Number.isSafeInteger(fixtureId) ||
+      fixtureId <= 0 ||
+      !(Date.parse(fixture?.date) > Date.now()) ||
+      !["NS", "TIMED", "SCHEDULED"]
+        .includes(fixture?.status?.short)
+    ) return [];
+
+    return [{
+      fixtureId,
+      sport: "football",
+      home: m.home,
+      away: m.away,
+      league: m.league || "",
+      kickoff: fixture.date,
+
+      refereeName: m.refereeName || null,
+
+      redCardAnalysis:
+        m.redCardAnalysis || null,
+
+      penaltyVar:
+        m.refereeAnalysis?.penaltyVar || null,
+
+      anomalies: (m.realAnomalies || [])
+        .filter(a =>
+          a.leagueConfirmed === true &&
+          a.homeN >= 8 &&
+          a.awayN >= 8 &&
+          a.leagueN >= 25 &&
+          Number.isFinite(a.frequency) &&
+          a.frequency >= 75 &&
+          a.frequency <= 100 &&
+          a.leagueGap >= 15
+        )
+    }];
+  });
+
+  v86CornerReport = {
+    format: "V86-REFEREE",
+    source: "V6 CORNER & CARDS",
+    generatedAt: new Date().toISOString(),
+    matches: rows
+  };
+}
+
+v86CornerExportBtn.onclick = () => {
+
+  if (!v86CornerReport) {
+    alert("Nessuna analisi disponibile.");
+    return;
+  }
+
+  const age = Date.now() -
+    Date.parse(v86CornerReport.generatedAt);
+
+  if (age < 0 || age >= 86400000) {
+    alert("Report scaduto.");
+    return;
+  }
+
+  const payload = {
+    ...v86CornerReport,
+    matches: v86CornerReport.matches.filter(m =>
+      Date.parse(m.kickoff) > Date.now()
+    )
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(payload, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "V86-STUDIO-REFEREE.json";
+
+  link.click();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+
+  alert(
+    "Partite esportate: " +
+    payload.matches.length
+  );
+};
