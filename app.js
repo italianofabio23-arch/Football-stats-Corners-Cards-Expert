@@ -6280,6 +6280,9 @@ if (refereeAnalysis) {
   refereeAnalysis.sourceLeagueId = selectedLeague;
   refereeAnalysis.externalLeague =
     selectedLeague !== currentLeague;
+    // RED CARD DETECTOR V1
+  refereeAnalysis.redCardDetector =
+    buildRedCardDetector(refereeProfile);
 }
 
   } catch (error) {
