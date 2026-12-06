@@ -6715,11 +6715,133 @@ async function enrichMatchWithCornerCardData(match) {
       return match;
     }
 
-  const [homeHistory, awayHistory] =
+  // V76.1 - PREVIOUS SEASON RECOVERY
+
+let [homeHistory, awayHistory] =
   await Promise.all([
     fetchRecentTeamFixtures(homeTeamId, 24),
     fetchRecentTeamFixtures(awayTeamId, 24)
   ]);
+
+function countVenue(history, teamId, side) {
+  return history.filter(game =>
+    Number(game?.teams?.[side]?.id) === teamId
+  ).length;
+}
+
+const needsRecovery =
+  homeHistory.length < 20 ||
+  awayHistory.length < 20 ||
+  countVenue(homeHistory, homeTeamId, "home") < 8 ||
+  countVenue(awayHistory, awayTeamId, "away") < 8;
+
+const leagueId = Number(sourceGame?.league?.id);
+const previousSeason =
+  Number(sourceGame?.league?.season) - 1;
+
+if (
+  needsRecovery &&
+  Number.isInteger(leagueId) &&
+  leagueId > 0 &&
+  Number.isInteger(previousSeason) &&
+  previousSeason >= 2000 &&
+  !v6SearchMetrics?.guardianStop
+) {
+  try {
+    const key = "V76_PREVIOUS_SEASON:" +
+      leagueId + ":" + previousSeason;
+
+    let saved = {};
+
+    try {
+      saved = await v76ReadStorage(key);
+    } catch (error) {
+      console.warn("Lettura stagione:", error);
+    }
+
+    let previousFixtures = [];
+
+    if (
+      Array.isArray(saved.fixtures) &&
+      Date.now() - saved.savedAt <
+        7 * 24 * 60 * 60 * 1000
+    ) {
+      previousFixtures = saved.fixtures;
+
+    } else {
+      const usage = JSON.parse(
+        localStorage.getItem(V76_API_STORAGE)
+        || "null"
+      );
+
+      const today = new Date()
+        .toISOString().slice(0, 10);
+
+      const used = usage?.day === today
+        ? Number(usage.calls || 0)
+        : 0;
+
+      if (V76_API_DAILY_LIMIT - used >= 10) {
+        previousFixtures =
+          await fetchLeagueAnomalyFixtures(
+            leagueId,
+            previousSeason
+          );
+
+        if (previousFixtures.length) {
+          try {
+            await v76WriteStorage(key, {
+              savedAt: Date.now(),
+              fixtures: previousFixtures
+            });
+          } catch (error) {
+            console.warn("Cache stagione:", error);
+          }
+        }
+      }
+    }
+
+    function mergeHistory(history, teamId) {
+      const seen = new Set();
+
+      return [...history, ...previousFixtures]
+        .filter(game => {
+          const id = Number(game?.fixture?.id);
+          const time = Number(game?.fixture?.timestamp);
+
+          const belongs =
+            Number(game?.teams?.home?.id) === teamId ||
+            Number(game?.teams?.away?.id) === teamId;
+
+          if (
+            !belongs ||
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            seen.has(id) ||
+            game?.fixture?.status?.short !== "FT" ||
+            !(time > 0 && time * 1000 < Date.now())
+          ) return false;
+
+          seen.add(id);
+          return true;
+        })
+        .sort((a, b) =>
+          b.fixture.timestamp - a.fixture.timestamp
+        );
+    }
+
+    homeHistory = mergeHistory(
+      homeHistory, homeTeamId
+    );
+
+    awayHistory = mergeHistory(
+      awayHistory, awayTeamId
+    );
+
+  } catch (error) {
+    console.warn("Previous Season Recovery:", error);
+  }
+}
 
 const homeFixtures = homeHistory.slice(0, 20);
 const awayFixtures = awayHistory.slice(0, 20);
