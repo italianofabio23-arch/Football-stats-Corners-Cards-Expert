@@ -6178,7 +6178,7 @@ const yellowCardCandidates = [
   homeAnomalyProfile,
   awayAnomalyProfile
 );
-
+let redCardLeague = null;
 if (realAnomalies.length > 0) {
 
   try {
@@ -6187,7 +6187,9 @@ if (realAnomalies.length > 0) {
       sourceGame?.league?.id,
       sourceGame?.league?.season
     );
-
+    redCardLeague = buildRedCardDetector({
+      samples: leagueSamples
+    });
         realAnomalies = buildRealAnomalies(
       homeAnomalyProfile,
       awayAnomalyProfile,
@@ -6306,7 +6308,7 @@ return {
       samples:
         awayAnomalyProfile?.anomalySamples || []
     }),
-
+    league: redCardLeague,
     referee:
       refereeAnalysis?.redCardDetector || null
   },
