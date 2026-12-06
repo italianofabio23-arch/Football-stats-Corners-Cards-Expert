@@ -536,11 +536,70 @@ function refreshAnomalyCaches() {
 
 let v6SearchMetrics = null;
 
-const fetch = (...args) => {
+const V76_API_DAILY_LIMIT = 80;
+const V76_API_STORAGE = "V76_API_GUARDIAN";
+
+const fetch = async (...args) => {
+  const day = new Date()
+    .toISOString().slice(0, 10);
+
+  let usage;
+
+  try {
+    usage = JSON.parse(
+      localStorage.getItem(V76_API_STORAGE)
+      || "null"
+    );
+  } catch (error) {
+    usage = null;
+  }
+
+  if (
+    !usage ||
+    usage.day !== day ||
+    !Number.isInteger(usage.calls) ||
+    usage.calls < 0
+  ) {
+    usage = { day, calls: 0 };
+  }
+
+  if (
+    usage.calls >= V76_API_DAILY_LIMIT ||
+    v6SearchMetrics?.guardianStop
+  ) {
+    if (v6SearchMetrics) {
+      v6SearchMetrics.guardianStop = true;
+    }
+
+    throw new Error(
+      "API Guardian: limite raggiunto"
+    );
+  }
+
+  usage.calls++;
+
+  localStorage.setItem(
+    V76_API_STORAGE,
+    JSON.stringify(usage)
+  );
+
   if (v6SearchMetrics) {
     v6SearchMetrics.requests++;
   }
-  return window.fetch(...args);
+
+  const response = await window.fetch(...args);
+
+  if (response.status === 429) {
+    if (v6SearchMetrics) {
+      v6SearchMetrics.guardianStop = true;
+    }
+
+    throw new Error(
+      "API Guardian: HTTP 429"
+    );
+  }
+
+  return response;
 };
 
 searchBtn.addEventListener("click", async () => {
