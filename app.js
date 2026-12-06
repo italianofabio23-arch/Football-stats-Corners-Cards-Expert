@@ -2138,13 +2138,14 @@ if (v6SearchMetrics?.guardianStop) {
   refereeAnomalyCache.clear();
   anomalyCacheRefreshAt = 0;
 
-  showEmpty(
-    "🛡️ API Guardian: scansione incompleta. " +
-    "Statistiche recuperate conservate. " +
-    "Nessun nuovo pronostico pubblicato."
-  );
-
-  return;
+  if (!enrichedMatches.length) {
+    showEmpty(
+      "🛡️ API Guardian: budget raggiunto. " +
+      "Storico recuperato e conservato. " +
+      "Nessuna analisi completata."
+    );
+    return;
+  }
 }
 
 matches = enrichedMatches;
@@ -2153,19 +2154,26 @@ matches.forEach((match) => {
   recordPredictionHistory(match);
 });
 
-try {
-  await updatePredictionHistoryResults();
-} catch (error) {
-  console.warn("Aggiornamento storico:", error);
+if (!v6SearchMetrics?.guardianStop) {
+  try {
+    await updatePredictionHistoryResults();
+  } catch (error) {
+    console.warn("Aggiornamento storico:", error);
+  }
 }
-  
-  matchesCount.textContent =
-    `${matches.length} ${matches.length === 1 ? "partita" : "partite"}`;
 
-  resultsInfo.textContent =
-    `${getStrategyLabel()} • ${selectedDays} ` +
-    `${selectedDays === 1 ? "giorno" : "giorni"} • ` +
-    `${matches.length} risultati`;
+matchesCount.textContent =
+  `${matches.length} partite`;
+
+resultsInfo.textContent =
+  `${getStrategyLabel()} • ${selectedDays} ` +
+  `${selectedDays === 1 ? "giorno" : "giorni"} • ` +
+  `${matches.length}/${upcomingMatches.length} analizzate`;
+
+if (v6SearchMetrics?.guardianStop) {
+  resultsInfo.textContent +=
+    " | 🛡️ API Guardian: scansione parziale";
+}
 
     
 const anomalyMatches = matches
