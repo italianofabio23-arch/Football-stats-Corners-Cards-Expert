@@ -2222,7 +2222,7 @@ if (v6SearchMetrics?.guardianStop) {
 }
 
 matches = enrichedMatches;
-
+v86CaptureCornerReport(matches);
 matches.forEach((match) => {
   recordPredictionHistory(match);
 });
