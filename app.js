@@ -2427,7 +2427,85 @@ ${m.realAnomalies.some(a =>
       Più gialli 2T:
       ${m.refereeAnalysis.moreCards.second ?? "N/D"}${m.refereeAnalysis.moreCards.second == null ? "" : "%"}
     </p>
+<div style="
+  margin-top:12px;
+  padding:12px;
+  background:#111827;
+  color:#ffffff;
+  border:1px solid #ef4444;
+  border-radius:10px;
+">
 
+<strong style="color:#ef4444;">
+  🟥 RED CARD & PENALTY DETECTOR
+</strong>
+
+${(() => {
+  const r = m.redCardAnalysis || {};
+  const p = m.refereeAnalysis?.penaltyVar;
+
+  const pct = n =>
+    Number.isFinite(n)
+      ? n.toFixed(1) + "%"
+      : "N/D";
+
+  return `
+    <p style="color:#f87171;">
+      ESPULSIONI - FREQUENZE STORICHE
+    </p>
+
+    Partite con rosso - Casa:
+    ${pct(r.home?.redRate)}
+    (${r.home?.sampleSize || 0} gare)
+    <br>
+
+    Partite con rosso - Ospite:
+    ${pct(r.away?.redRate)}
+    (${r.away?.sampleSize || 0} gare)
+    <br>
+
+    Partite con rosso - Arbitro:
+    ${pct(r.referee?.redRate)}
+    (${r.referee?.sampleSize || 0} gare)
+    <br>
+
+    Campionato:
+    ${pct(r.league?.redRate)}
+    (${r.league?.sampleSize || 0} gare)
+
+    <hr style="border-color:#374151;">
+
+    <strong style="color:#fbbf24;">
+      ⚽ PENALTY & VAR
+    </strong>
+
+    <p>
+      Rigori battuti: ${pct(p?.penaltyRate)}
+      <br>
+      Rigori segnati: ${pct(p?.penaltyScoredRate)}
+      <br>
+      Rigori sbagliati: ${pct(p?.penaltyMissedRate)}
+      <br>
+      Eventi VAR: ${pct(p?.varRate)}
+      <br>
+      Rigori confermati VAR: ${pct(p?.varPenaltyRate)}
+      <br>
+      Rigori annullati VAR: ${pct(p?.varCancelledRate)}
+    </p>
+
+    <small>
+      Campione eventi: ${p?.sampleSize || 0} gare.
+      ${p?.sufficientData
+        ? "Storico disponibile"
+        : "Dati insufficienti"}
+      <br>
+      Frequenze osservate, non pronostici.
+      Copertura eventi da verificare.
+    </small>
+  `;
+})()}
+
+</div>
   ` : `
     <small>Storico arbitrale non disponibile.</small>
   `}
