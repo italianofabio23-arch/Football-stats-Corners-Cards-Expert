@@ -6778,20 +6778,50 @@ const cardConfidence =
     cornerCardPrediction,
     "cards"
   );
-    const [
-  homeYellowCandidates,
-  awayYellowCandidates
-] = await Promise.all([
-  buildYellowCardCandidates(
-    homeTeamId,
-    homeFixtures
-  ),
+    // V76.1 - SMART API PRIORITY
 
-  buildYellowCardCandidates(
-    awayTeamId,
-    awayFixtures
-  )
-]);
+let homeYellowCandidates = [];
+let awayYellowCandidates = [];
+
+let remainingApi = 0;
+
+try {
+  const usage = JSON.parse(
+    localStorage.getItem(V76_API_STORAGE)
+    || "null"
+  );
+
+  const today = new Date()
+    .toISOString().slice(0, 10);
+
+  remainingApi = V76_API_DAILY_LIMIT -
+    (usage?.day === today
+      ? Number(usage.calls || 0)
+      : 0);
+
+} catch (error) {
+  remainingApi = 0;
+}
+
+if (
+  getStrategyKey() === "cards" &&
+  remainingApi >= 26 &&
+  !v6SearchMetrics?.guardianStop
+) {
+  [
+    homeYellowCandidates,
+    awayYellowCandidates
+  ] = await Promise.all([
+    buildYellowCardCandidates(
+      homeTeamId,
+      homeFixtures
+    ),
+    buildYellowCardCandidates(
+      awayTeamId,
+      awayFixtures
+    )
+  ]);
+}
 
 const yellowCardCandidates = [
   ...homeYellowCandidates.map((player) => ({
