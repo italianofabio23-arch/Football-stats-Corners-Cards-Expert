@@ -4392,6 +4392,61 @@ const fixtureStatsCache = new Map();
 
 // Recupera statistiche reali di una partita:
 // corner, cartellini gialli, rossi, tiri, ecc.
+// V76.1 - MIGRAZIONE SICURA CACHE
+
+const v76Migrations = new Map();
+
+function v76MigrateCache(storageKey) {
+  if (v76Migrations.has(storageKey)) {
+    return v76Migrations.get(storageKey);
+  }
+
+  const task = (async () => {
+    const raw = localStorage.getItem(storageKey);
+
+    if (!raw) return;
+
+    const oldCache = JSON.parse(raw);
+    const db = await openV76Database();
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("cache", "readwrite");
+      const store = tx.objectStore("cache");
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+
+      for (const [id, value] of Object.entries(oldCache)) {
+        const key = storageKey + ":" + id;
+        const request = store.get(key);
+
+        request.onsuccess = () => {
+          if (
+            !request.result ||
+            request.result.savedAt < value.savedAt
+          ) {
+            store.put(value, key);
+          }
+        };
+      }
+    });
+
+    if (localStorage.getItem(storageKey) === raw) {
+      localStorage.removeItem(storageKey);
+    }
+
+  })().catch(error => {
+    v76Migrations.delete(storageKey);
+    throw error;
+  });
+
+  v76Migrations.set(storageKey, task);
+  return task;
+}
+
+// V76.1 - FIXTURE STATISTICS DATABASE
+
 async function fetchFixtureStatistics(fixtureId) {
   const id = Number(fixtureId);
 
@@ -4404,31 +4459,37 @@ async function fetchFixtureStatistics(fixtureId) {
   }
 
   const storageKey = "V76_FIXTURE_STATS";
+  const key = storageKey + ":" + id;
   const maxAge = 30 * 24 * 60 * 60 * 1000;
 
-  function readCache() {
-    try {
-      return JSON.parse(
-        localStorage.getItem(storageKey) || "{}"
-      ) || {};
-    } catch (error) {
-      return {};
-    }
-  }
-
-  const saved = readCache()[id];
-
-  if (
-    saved &&
-    Date.now() - saved.savedAt < maxAge &&
-    Array.isArray(saved.rows) &&
-    saved.rows.length >= 2
-  ) {
-    fixtureStatsCache.set(id, saved.rows);
-    return saved.rows;
-  }
-
   const request = (async () => {
+
+    let saved = null;
+
+    try {
+      await v76MigrateCache(storageKey);
+      saved = await v76ReadStorage(key);
+    } catch (error) {
+      console.warn("Migrazione statistiche:", error);
+
+      try {
+        saved = JSON.parse(
+          localStorage.getItem(storageKey) || "{}"
+        )[id];
+      } catch (error) {
+        saved = null;
+      }
+    }
+
+    if (
+      saved &&
+      Date.now() - saved.savedAt < maxAge &&
+      Array.isArray(saved.rows) &&
+      saved.rows.length >= 2
+    ) {
+      return saved.rows;
+    }
+
     const url = BACKEND +
       "/api/football?fixture=" + id +
       "&path=%2Ffixtures%2Fstatistics&half=true";
@@ -4460,30 +4521,12 @@ async function fetchFixtureStatistics(fixtureId) {
       )
     ) {
       try {
-        const cache = readCache();
-
-        cache[id] = {
+        await v76WriteStorage(key, {
           savedAt: Date.now(),
           rows
-        };
-
-        const compact = Object.fromEntries(
-          Object.entries(cache)
-            .filter(([key, value]) =>
-              Date.now() - value.savedAt < maxAge
-            )
-            .sort((a, b) =>
-              b[1].savedAt - a[1].savedAt
-            )
-            .slice(0, 150)
-        );
-
-        localStorage.setItem(
-          storageKey,
-          JSON.stringify(compact)
-        );
+        });
       } catch (error) {
-        console.warn("Cache V76:", error);
+        console.warn("IndexedDB statistiche:", error);
       }
     }
 
@@ -4500,11 +4543,12 @@ async function fetchFixtureStatistics(fixtureId) {
     }
 
     return rows;
+
   } catch (error) {
     fixtureStatsCache.delete(id);
     throw error;
   }
-}
+  }
 const fixtureEventsCache = new Map();
 
 // PENALTY & VAR DETECTOR V1
