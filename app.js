@@ -4244,6 +4244,31 @@ async function fetchFixtureStatistics(fixtureId) {
     return fixtureStatsCache.get(id);
   }
 
+  const storageKey = "V76_FIXTURE_STATS";
+  const maxAge = 30 * 24 * 60 * 60 * 1000;
+
+  function readCache() {
+    try {
+      return JSON.parse(
+        localStorage.getItem(storageKey) || "{}"
+      ) || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  const saved = readCache()[id];
+
+  if (
+    saved &&
+    Date.now() - saved.savedAt < maxAge &&
+    Array.isArray(saved.rows) &&
+    saved.rows.length >= 2
+  ) {
+    fixtureStatsCache.set(id, saved.rows);
+    return saved.rows;
+  }
+
   const request = (async () => {
     const url = BACKEND +
       "/api/football?fixture=" + id +
@@ -4254,7 +4279,9 @@ async function fetchFixtureStatistics(fixtureId) {
     });
 
     if (!response.ok) {
-      throw new Error("Statistiche HTTP " + response.status);
+      throw new Error(
+        "Statistiche HTTP " + response.status
+      );
     }
 
     const data = await response.json();
@@ -4265,6 +4292,41 @@ async function fetchFixtureStatistics(fixtureId) {
 
     const rows = Array.isArray(data.response)
       ? data.response : [];
+
+    if (
+      rows.length >= 2 &&
+      rows.slice(0, 2).every(row =>
+        Array.isArray(row.statistics) &&
+        row.statistics.length > 0
+      )
+    ) {
+      try {
+        const cache = readCache();
+
+        cache[id] = {
+          savedAt: Date.now(),
+          rows
+        };
+
+        const compact = Object.fromEntries(
+          Object.entries(cache)
+            .filter(([key, value]) =>
+              Date.now() - value.savedAt < maxAge
+            )
+            .sort((a, b) =>
+              b[1].savedAt - a[1].savedAt
+            )
+            .slice(0, 150)
+        );
+
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify(compact)
+        );
+      } catch (error) {
+        console.warn("Cache V76:", error);
+      }
+    }
 
     return rows;
   })();
