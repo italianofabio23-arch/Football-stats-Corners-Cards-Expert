@@ -7558,10 +7558,23 @@ async function fetchStandings(leagueId, season) {
       };
 
       if (total.length) {
-        standingsCache[key] = standings;
-      }
+        standingsCache[key] = standings
+        searchBtn.addEventListener("click", () => {
 
-      return standings;
+  v86CornerReport = null;
+
+  v86CornerExportBtn.textContent =
+    "⏳ IN ATTESA DI ANALISI";
+
+  try {
+    localStorage.removeItem(
+      "v86_studio_referee_feed_v1"
+    );
+  } catch (error) {
+    console.warn("V86 Sync Reset:", error);
+  }
+
+}, true);
 
     } catch (error) {
       console.error("Errore fetchStandings:", error);
