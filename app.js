@@ -4206,6 +4206,64 @@ async function fetchFixtureStatistics(fixtureId) {
     throw error;
   }
 }
+const fixtureEventsCache = new Map();
+
+// PENALTY & VAR DETECTOR V1
+async function fetchFixtureEvents(fixtureId) {
+  const id = Number(fixtureId);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return null;
+  }
+
+  if (fixtureEventsCache.has(id)) {
+    return fixtureEventsCache.get(id);
+  }
+
+  const request = (async () => {
+    const url = BACKEND +
+      "/api/football?fixture=" + id +
+      "&path=%2Ffixtures%2Fevents";
+
+    const response = await fetch(url, {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("Events HTTP " + response.status);
+    }
+
+    const data = await response.json();
+
+    if (Object.keys(data.errors || {}).length) {
+      throw new Error("Errore API eventi");
+    }
+
+    if (!Array.isArray(data.response)) {
+      throw new Error("Eventi non disponibili");
+    }
+
+    return data.response;
+  })();
+
+  fixtureEventsCache.set(id, request);
+
+  try {
+    const events = await request;
+
+    if (!events.length) {
+      fixtureEventsCache.delete(id);
+      return null;
+    }
+
+    return events;
+
+  } catch (error) {
+    fixtureEventsCache.delete(id);
+    console.warn("Penalty VAR Detector:", error);
+    return null;
+  }
+    }
 // ==========================================
 // V6 CORNER & CARDS - DATI GIOCATORI
 // ==========================================
