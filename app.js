@@ -609,7 +609,7 @@ function refreshAnomalyCaches() {
 
 let v6SearchMetrics = null;
 
-const V76_API_DAILY_LIMIT = 80;
+const V76_API_DAILY_LIMIT = 500;
 const V76_API_STORAGE = "V76_API_GUARDIAN";
 
 const fetch = async (...args) => {
