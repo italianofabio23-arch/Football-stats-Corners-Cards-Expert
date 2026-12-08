@@ -2877,8 +2877,168 @@ ${penaltyRow(
   </article>
 `;
 
+// V78 - RED PENALTY VAR ANOMALY SCANNER
+
+const eventCoverageOK = (p, min) =>
+  p?.sufficientData === true &&
+  Number.isInteger(p.sampleSize) &&
+  p.sampleSize >= min &&
+  Number.isInteger(p.requestedSample) &&
+  p.requestedSample >= p.sampleSize &&
+  p.sampleSize / p.requestedSample >= 0.8;
+
+const redCoverageOK = (p, min) =>
+  p?.sufficientData === true &&
+  Number.isInteger(p.sampleSize) &&
+  p.sampleSize >= min;
+
+const eventAnomalies = matches.flatMap(m => {
+
+  const r = m.redCardAnalysis || {};
+  const p = m.penaltyVarAnalysis || {};
+
+  const definitions = [
+
+    ["🟥 Almeno un rosso",
+      r, "redRate", redCoverageOK],
+
+    ["⚽ Almeno un rigore battuto",
+      p, "penaltyRate", eventCoverageOK],
+
+    ["📺 Evento VAR registrato",
+      p, "varRate", eventCoverageOK],
+
+    ["📺 Rigore confermato VAR",
+      p, "varPenaltyRate", eventCoverageOK]
+
+  ];
+
+  return definitions.flatMap(
+    ([label, group, key, valid]) => {
+
+      const h = group.home;
+      const a = group.away;
+      const l = group.league;
+      const ref = group.referee;
+
+      if (
+        !valid(h, 8) ||
+        !valid(a, 8) ||
+        !valid(l, 25)
+      ) {
+        return [];
+      }
+
+      const rates = [
+        h[key],
+        a[key],
+        l[key]
+      ];
+
+      if (!rates.every(n =>
+        Number.isFinite(n) &&
+        n >= 0 &&
+        n <= 100
+      )) {
+        return [];
+      }
+
+      const gap =
+        Math.min(h[key], a[key]) - l[key];
+
+      if (gap < 15) return [];
+
+      return [{
+
+        home: m.home,
+        away: m.away,
+        label,
+        gap,
+
+        h: h[key],
+        a: a[key],
+        l: l[key],
+
+        hn: h.sampleSize,
+        an: a.sampleSize,
+        ln: l.sampleSize,
+
+        ref: valid(ref, 8)
+          ? ref[key]
+          : null
+
+      }];
+    }
+  );
+
+}).sort((a, b) => b.gap - a.gap);
+
+const eventScannerHTML = `
+  <article class="match-card">
+
+    <h2 style="color:#fbbf24;">
+      🟥⚽📺 SCANNER EVENTI V78
+    </h2>
+
+    <small>
+      Scostamento minimo +15 punti percentuali
+      per entrambe le squadre.
+      Minimo 8 gare per squadra
+      e 25 per campionato.
+      Tendenze storiche da verificare,
+      non BET.
+    </small>
+
+    ${eventAnomalies.length
+      ? eventAnomalies.map(a => `
+
+      <div class="market-box"
+        style="margin-top:10px;">
+
+        <strong>
+          ${escapeHtml(a.home)} -
+          ${escapeHtml(a.away)}
+        </strong>
+
+        <br>
+
+        ${a.label}
+
+        <br>
+
+        Casa: ${redPct(a.h)}
+        (${a.hn} gare)
+
+        <br>
+
+        Ospite: ${redPct(a.a)}
+        (${a.an} gare)
+
+        <br>
+
+        Campionato: ${redPct(a.l)}
+        (${a.ln} gare)
+
+        <br>
+
+        Arbitro: ${redPct(a.ref)}
+
+        <br>
+
+        Scostamento minimo:
+        +${a.gap.toFixed(1)} pp
+
+      </div>
+
+    `).join("") :
+      "<p>Nessuna tendenza supera i filtri oppure dati insufficienti.</p>"}
+
+  </article>
+`;
+
 resultsContainer.innerHTML =
   anomalyScannerHTML +
+  eventScannerHTML +
   redScannerHTML +
   penaltyScannerHTML +
   renderCornerCardAiAgent(matches) +
