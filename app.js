@@ -6240,13 +6240,68 @@ async function buildRefereeAnomalyProfile(
 
   const request = (async () => {
 
-    const history = await fetchLeagueAnomalyFixtures(
-      leagueId, season
+    // V81 - REFEREE HISTORY RECOVERY
+
+const history = await fetchLeagueAnomalyFixtures(
+  leagueId, season
+);
+
+const collect = games => {
+
+  const seen = new Set();
+
+  return games.filter(g => {
+
+    const id = Number(g?.fixture?.id);
+    const date = Date.parse(g?.fixture?.date);
+
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      seen.has(id) ||
+      g?.fixture?.status?.short !== "FT" ||
+      !Number.isFinite(date) ||
+      date >= Date.now() ||
+      normalize(g?.fixture?.referee) !== name
+    ) return false;
+
+    seen.add(id);
+
+    return true;
+
+  }).sort((a,b) =>
+    Date.parse(b.fixture.date) -
+    Date.parse(a.fixture.date)
+  ).slice(0,20);
+};
+
+let fixtures = collect(history);
+
+if (
+  fixtures.length < 20 &&
+  Number(season) > 2000 &&
+  !v6SearchMetrics?.guardianStop &&
+  (v6SearchMetrics?.requests || 0) <
+    V79_SCAN_LIMIT - 40 &&
+  readV79Usage().calls <
+    V76_API_DAILY_LIMIT - 40
+) {
+
+  const previous =
+    await fetchLeagueAnomalyFixtures(
+      leagueId, Number(season) - 1
     );
 
-    const fixtures = history.filter(g =>
-      normalize(g?.fixture?.referee) === name
-    ).slice(0, 12);
+  fixtures = collect([
+    ...history,
+    ...previous
+  ]);
+}
+
+const refereeBudget = {
+  used: 0,
+  max: 4
+};
 
     const samples = [];
     const seen = new Set();
@@ -6281,7 +6336,7 @@ async function buildRefereeAnomalyProfile(
       try {
 
         const stats = await fetchFixtureStatistics(
-          fixtureId
+          fixtureId, refereeBudget
         );
 
         const h = stats.find(
@@ -6321,7 +6376,9 @@ async function buildRefereeAnomalyProfile(
       referee,
       sampleSize: samples.length,
       samples,
-penaltyVar: await buildHistoricalPenaltyVar(fixtures)
+penaltyVar: await buildHistoricalPenaltyVar(
+  fixtures, null, 20
+)
     };
 
   })();
@@ -7940,7 +7997,10 @@ const hasCardAnomalies = realAnomalies.some(a =>
   /cartellini|espulsioni/i.test(a.label)
 );
 
-if (refereeName && (hasCardAnomalies || redCardCandidate)) {
+if (
+  refereeName.trim() &&
+  !v6SearchMetrics?.guardianStop
+) {
 
   try {
 
