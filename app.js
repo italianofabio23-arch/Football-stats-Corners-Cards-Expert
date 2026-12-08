@@ -609,10 +609,14 @@ function refreshAnomalyCaches() {
 
 let v6SearchMetrics = null;
 
-const V76_API_DAILY_LIMIT = 500;
+// V79 - SMART API GUARDIAN
+
+const V76_API_DAILY_LIMIT = 2000;
+const V79_SCAN_LIMIT = 300;
 const V76_API_STORAGE = "V76_API_GUARDIAN";
 
-const fetch = async (...args) => {
+function readV79Usage() {
+
   const day = new Date()
     .toISOString().slice(0, 10);
 
@@ -636,16 +640,45 @@ const fetch = async (...args) => {
     usage = { day, calls: 0 };
   }
 
-  if (
-    usage.calls >= V76_API_DAILY_LIMIT ||
-    v6SearchMetrics?.guardianStop
-  ) {
+  return usage;
+}
+
+const fetch = async (...args) => {
+
+  const usage = readV79Usage();
+
+  const stop = message => {
+
     if (v6SearchMetrics) {
       v6SearchMetrics.guardianStop = true;
     }
 
-    throw new Error(
-      "API Guardian: limite raggiunto"
+    throw new Error(message);
+  };
+
+  if (
+    Number(usage.blockedUntil || 0) > Date.now()
+  ) {
+    stop("API Guardian: pausa dopo HTTP 429");
+  }
+
+  if (usage.calls >= V76_API_DAILY_LIMIT) {
+
+    stop(
+      "API Guardian: budget giornaliero " +
+      usage.calls + "/" + V76_API_DAILY_LIMIT
+    );
+  }
+
+  if (
+    v6SearchMetrics?.guardianStop ||
+    (v6SearchMetrics?.requests || 0) >=
+      V79_SCAN_LIMIT
+  ) {
+
+    stop(
+      "API Guardian: limite scansione " +
+      V79_SCAN_LIMIT
     );
   }
 
@@ -663,13 +696,33 @@ const fetch = async (...args) => {
   const response = await window.fetch(...args);
 
   if (response.status === 429) {
-    if (v6SearchMetrics) {
-      v6SearchMetrics.guardianStop = true;
-    }
 
-    throw new Error(
-      "API Guardian: HTTP 429"
+    const current = readV79Usage();
+
+    const retry =
+      response.headers.get("Retry-After");
+
+    const seconds = Number(retry);
+
+    const wait = retry && Number.isFinite(seconds)
+      ? Math.max(60000, seconds * 1000)
+      : Math.max(
+          60000,
+          Date.parse(retry || "") -
+          Date.now() || 0
+        );
+
+    current.blockedUntil = Math.max(
+      Number(current.blockedUntil || 0),
+      Date.now() + wait
     );
+
+    localStorage.setItem(
+      V76_API_STORAGE,
+      JSON.stringify(current)
+    );
+
+    stop("API Guardian: HTTP 429, pausa attiva");
   }
 
   return response;
