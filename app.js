@@ -432,7 +432,232 @@ historyRequests++;
     }
     return cache.get(key);
   }
+// V81 - EVENT RESULTS VALIDATION
 
+try {
+
+  const key = "V81_EVENT_VALIDATION";
+
+  const archive = JSON.parse(
+    localStorage.getItem(key) || "[]"
+  );
+
+  if (!Array.isArray(archive)) {
+    throw new Error("Archivio non valido");
+  }
+
+  const now = Date.now();
+  const startCalls = historyRequests;
+
+  const pending = archive.filter(x =>
+
+    x?.model === "V81" &&
+    x.status === "pending" &&
+    Number.isSafeInteger(x.fixtureId) &&
+    x.fixtureId > 0 &&
+    Number.isFinite(Date.parse(x.createdAt)) &&
+    Date.parse(x.createdAt) < Date.parse(x.date) &&
+    Date.parse(x.date) + 10800000 <= now &&
+    now - (Date.parse(x.checkedAt) || 0) >= 3600000
+
+  ).sort((a,b) =>
+    (Date.parse(a.checkedAt) || 0) -
+    (Date.parse(b.checkedAt) || 0)
+  );
+
+  const changes = new Map();
+
+  const ids = [
+    ...new Set(pending.map(x => x.fixtureId))
+  ].slice(0,3);
+
+  const read = (cacheKey, path, params) => {
+
+    if (
+      !cache.has(cacheKey) &&
+      historyRequests - startCalls >= 6
+    ) {
+      throw new Error("Budget esiti eventi");
+    }
+
+    return get(cacheKey, path, params);
+  };
+
+  for (const id of ids) {
+
+    if (
+      v6SearchMetrics?.guardianStop ||
+      historyRequests - startCalls >= 6
+    ) break;
+
+    const items = pending.filter(
+      x => x.fixtureId === id
+    );
+
+    for (const item of items) {
+      changes.set(item.id, {
+        checkedAt: new Date().toISOString()
+      });
+    }
+
+    try {
+
+      const games = await read(
+        "id:" + id,
+        "/fixtures",
+        {id:String(id)}
+      );
+
+      const game = games.find(
+        g => Number(g?.fixture?.id) === id
+      );
+
+      if (
+        game?.fixture?.status?.short !== "FT"
+      ) continue;
+
+      for (const item of items) {
+
+        if (
+          Number(game?.teams?.home?.id) !== item.homeId ||
+          Number(game?.teams?.away?.id) !== item.awayId ||
+          Date.parse(game.fixture.date) !== Date.parse(item.date)
+        ) continue;
+
+        let result = null;
+        let resultSource = "";
+
+        if (item.market === "redRate") {
+
+          const rows = await read(
+            "stats:" + id,
+            "/fixtures/statistics",
+            {fixture:String(id)}
+          );
+
+          const values = [
+            item.homeId,
+            item.awayId
+          ].map(teamId => {
+
+            const row = rows.find(
+              r => Number(r?.team?.id) === teamId
+            );
+
+            const v = row?.statistics?.find(
+              s => s.type === "Red Cards"
+            )?.value;
+
+            return v == null ||
+              !["number","string"].includes(typeof v) ||
+              String(v).trim() === ""
+                ? NaN : Number(v);
+          });
+
+          if (values.every(
+            v => Number.isInteger(v) && v >= 0
+          )) {
+
+            result = Number(
+              values.some(v => v > 0)
+            );
+
+            resultSource = "statistics";
+          }
+
+        } else if ([
+          "penaltyRate",
+          "varRate",
+          "varPenaltyRate"
+        ].includes(item.market)) {
+
+          const events = await read(
+            "events:" + id,
+            "/fixtures/events",
+            {fixture:String(id)}
+          );
+
+          if (!events.length || !events.every(e =>
+            e &&
+            typeof e.type === "string" &&
+            typeof e.detail === "string" &&
+            e.time &&
+            typeof e.time === "object"
+          )) continue;
+
+          const p = parsePenaltyVarEvents(events);
+
+          if (!p) continue;
+
+          result = Number(
+            item.market === "penaltyRate"
+              ? p.penaltyScored + p.penaltyMissed > 0
+              : item.market === "varRate"
+                ? p.varEvents > 0
+                : p.varPenaltyConfirmed > 0
+          );
+
+          resultSource = "recorded-events";
+        }
+
+        if (result !== null) {
+
+          changes.set(item.id, {
+
+            checkedAt: new Date().toISOString(),
+            settledAt: new Date().toISOString(),
+
+            status: "settled",
+            result,
+            resultSource
+
+          });
+        }
+      }
+
+    } catch (error) {
+
+      console.warn(
+        "Esiti eventi V81:",
+        id, error.message
+      );
+    }
+  }
+
+  if (changes.size) {
+
+    const latest = JSON.parse(
+      localStorage.getItem(key) || "[]"
+    );
+
+    if (!Array.isArray(latest)) {
+      throw new Error("Archivio non valido");
+    }
+
+    for (const item of latest) {
+
+      if (
+        item.status === "pending" &&
+        changes.has(item.id)
+      ) {
+
+        Object.assign(
+          item, changes.get(item.id)
+        );
+      }
+    }
+
+    localStorage.setItem(
+      key, JSON.stringify(latest)
+    );
+  }
+
+} catch (error) {
+
+  console.warn(
+    "Validazione eventi V81:", error
+  );
+            }
   const markets = {
     corner: ["Corner Kicks", "total"],
     cards: ["Yellow Cards", "total"],
