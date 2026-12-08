@@ -7808,13 +7808,79 @@ const yellowCardCandidates = [
   homeAnomalyProfile,
   awayAnomalyProfile
 );
-    const redHome = buildRedCardDetector({
-  samples: homeAnomalyProfile?.anomalySamples || []
-});
+    // V81 - EXTENDED RED CARD HISTORY
 
-const redAway = buildRedCardDetector({
-  samples: awayAnomalyProfile?.anomalySamples || []
-});
+async function v81RedProfile(fixtures, teamId) {
+
+  const samples = [];
+  const budget = { used: 0, max: 4 };
+
+  const readRed = row => {
+
+    const value = row?.statistics?.find(
+      item => item.type === "Red Cards"
+    )?.value;
+
+    if (
+      value == null ||
+      !["number", "string"].includes(typeof value) ||
+      String(value).trim() === ""
+    ) return null;
+
+    const n = Number(value);
+
+    return Number.isInteger(n) && n >= 0
+      ? n : null;
+  };
+
+  for (const game of fixtures) {
+
+    const id = Number(game.fixture.id);
+    const home = Number(game.teams?.home?.id);
+    const away = Number(game.teams?.away?.id);
+
+    if (
+      ![home, away].includes(teamId) ||
+      !Number.isSafeInteger(home) || home <= 0 ||
+      !Number.isSafeInteger(away) || away <= 0 ||
+      home === away
+    ) continue;
+
+    try {
+
+      const rows =
+        await fetchFixtureStatistics(id, budget);
+
+      const own = rows.find(
+        r => Number(r?.team?.id) === teamId
+      );
+
+      const other = rows.find(
+        r => Number(r?.team?.id) ===
+          (home === teamId ? away : home)
+      );
+
+      samples.push({
+        realRedFor: readRed(own),
+        realRedAgainst: readRed(other)
+      });
+
+    } catch (error) {
+
+      console.warn("Storico rossi:", id);
+    }
+  }
+
+  return {
+    ...buildRedCardDetector({ samples }),
+    requestedSample: fixtures.length
+  };
+}
+
+const [redHome, redAway] = await Promise.all([
+  v81RedProfile(homeEventFixtures, homeTeamId),
+  v81RedProfile(awayEventFixtures, awayTeamId)
+]);
 
 const redCardCandidate = [redHome, redAway].some(
   p => p.sufficientData && p.redRate >= 30
@@ -8008,104 +8074,10 @@ if (!v6SearchMetrics?.guardianStop) {
     };
 
   } catch (error) {
-    // V81 - EXTENDED RED CARD HISTORY
-
-async function v81RedProfile(
-  fixtures, teamId
-) {
-
-  const samples = [];
-
-  const budget = {
-    used: 0,
-    max: 4
-  };
-
-  const readRed = row => {
-
-    const value = row?.statistics?.find(
-      item => item.type === "Red Cards"
-    )?.value;
-
-    if (
-      value == null ||
-      value === "" ||
-      !["number", "string"].includes(typeof value) ||
-      String(value).trim() === ""
-    ) return null;
-
-    const n = Number(value);
-
-    return Number.isInteger(n) && n >= 0
-      ? n : null;
-  };
-
-  for (const game of fixtures) {
-
-    const id = Number(game.fixture.id);
-
-    const home = Number(game.teams?.home?.id);
-
-    const away = Number(game.teams?.away?.id);
-
-    if (
-      ![home, away].includes(teamId) ||
-      !Number.isSafeInteger(home) ||
-      home <= 0 ||
-      !Number.isSafeInteger(away) ||
-      away <= 0 ||
-      home === away
-    ) continue;
-
-    try {
-
-      const rows =
-        await fetchFixtureStatistics(id, budget);
-
-      const own = rows.find(
-        r => Number(r?.team?.id) === teamId
-      );
-
-      const other = rows.find(r =>
-        Number(r?.team?.id) ===
-          (home === teamId ? away : home)
-      );
-
-      samples.push({
-
-        realRedFor: readRed(own),
-
-        realRedAgainst: readRed(other)
-
-      });
-
-    } catch (error) {
-
-      console.warn("Storico rossi:", id);
-    }
+      console.warn("Penalty VAR campionato:", error);
   }
-
-  return {
-
-    ...buildRedCardDetector({samples}),
-
-    requestedSample: fixtures.length
-
-  };
 }
-
-const [redHome, redAway] =
-  await Promise.all([
-
-    v81RedProfile(
-      homeEventFixtures, homeTeamId
-    ),
-
-    v81RedProfile(
-      awayEventFixtures, awayTeamId
-    )
-
-  ]);
+return {
   ...match,
   realAnomalies,
   refereeName,
