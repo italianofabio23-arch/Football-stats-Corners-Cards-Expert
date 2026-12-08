@@ -685,6 +685,9 @@ searchBtn.addEventListener("click", async () => {
   showLoading();
 
   try {
+    // V78 - PENALTY VAR GUARDIAN RESET
+
+penaltyVarRequests = 0;
     refreshAnomalyCaches();
 
     const selectedLeagues = getSelectedLeagues();
