@@ -4812,7 +4812,9 @@ function v76MigrateCache(storageKey) {
 
 // V76.1 - FIXTURE STATISTICS DATABASE
 
-async function fetchFixtureStatistics(fixtureId) {
+async function fetchFixtureStatistics(
+  fixtureId, redBudget = null
+) {
   const id = Number(fixtureId);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
@@ -4854,7 +4856,26 @@ async function fetchFixtureStatistics(fixtureId) {
     ) {
       return saved.rows;
     }
+// V81 - RED CARD EXTRA REQUEST BUDGET
 
+if (redBudget) {
+
+  const usage = readV79Usage();
+
+  if (
+    redBudget.used >= redBudget.max ||
+    v6SearchMetrics?.guardianStop ||
+    (v6SearchMetrics?.requests || 0) >=
+      V79_SCAN_LIMIT - 40 ||
+    usage.calls >= V76_API_DAILY_LIMIT - 40 ||
+    Number(usage.blockedUntil || 0) > Date.now()
+  ) {
+
+    return [];
+  }
+
+  redBudget.used++;
+}
     const url = BACKEND +
       "/api/football?fixture=" + id +
       "&path=%2Ffixtures%2Fstatistics&half=true";
@@ -7987,13 +8008,104 @@ if (!v6SearchMetrics?.guardianStop) {
     };
 
   } catch (error) {
+    // V81 - EXTENDED RED CARD HISTORY
 
-    console.warn(
-      "Penalty VAR campionato:", error
-    );
+async function v81RedProfile(
+  fixtures, teamId
+) {
+
+  const samples = [];
+
+  const budget = {
+    used: 0,
+    max: 4
+  };
+
+  const readRed = row => {
+
+    const value = row?.statistics?.find(
+      item => item.type === "Red Cards"
+    )?.value;
+
+    if (
+      value == null ||
+      value === "" ||
+      !["number", "string"].includes(typeof value) ||
+      String(value).trim() === ""
+    ) return null;
+
+    const n = Number(value);
+
+    return Number.isInteger(n) && n >= 0
+      ? n : null;
+  };
+
+  for (const game of fixtures) {
+
+    const id = Number(game.fixture.id);
+
+    const home = Number(game.teams?.home?.id);
+
+    const away = Number(game.teams?.away?.id);
+
+    if (
+      ![home, away].includes(teamId) ||
+      !Number.isSafeInteger(home) ||
+      home <= 0 ||
+      !Number.isSafeInteger(away) ||
+      away <= 0 ||
+      home === away
+    ) continue;
+
+    try {
+
+      const rows =
+        await fetchFixtureStatistics(id, budget);
+
+      const own = rows.find(
+        r => Number(r?.team?.id) === teamId
+      );
+
+      const other = rows.find(r =>
+        Number(r?.team?.id) ===
+          (home === teamId ? away : home)
+      );
+
+      samples.push({
+
+        realRedFor: readRed(own),
+
+        realRedAgainst: readRed(other)
+
+      });
+
+    } catch (error) {
+
+      console.warn("Storico rossi:", id);
+    }
   }
+
+  return {
+
+    ...buildRedCardDetector({samples}),
+
+    requestedSample: fixtures.length
+
+  };
 }
-return {
+
+const [redHome, redAway] =
+  await Promise.all([
+
+    v81RedProfile(
+      homeEventFixtures, homeTeamId
+    ),
+
+    v81RedProfile(
+      awayEventFixtures, awayTeamId
+    )
+
+  ]);
   ...match,
   realAnomalies,
   refereeName,
@@ -8008,15 +8120,8 @@ league: leaguePenaltyVar
 },
     // RED CARD TEAM INTELLIGENCE
   redCardAnalysis: {
-    home: buildRedCardDetector({
-      samples:
-        homeAnomalyProfile?.anomalySamples || []
-    }),
-
-    away: buildRedCardDetector({
-      samples:
-        awayAnomalyProfile?.anomalySamples || []
-    }),
+    home: redHome,
+away: redAway,
     league: redCardLeague,
     referee:
       refereeAnalysis?.redCardDetector || null
