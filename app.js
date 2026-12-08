@@ -2716,14 +2716,7 @@ ${m.realAnomalies.some(a =>
             </div>
           `).join("")}
 
-          ${p.total.red.markets.map(v => `
-            <div>
-              🟥 Almeno un rosso:
-              ${v.frequency}% (${v.hits}/${v.n})
-            </div>
-          `).join("")}
-
-        </div>
+          </div>
       `;
 
     }).join("")}
@@ -2735,85 +2728,7 @@ ${m.realAnomalies.some(a =>
       Più gialli 2T:
       ${m.refereeAnalysis.moreCards.second ?? "N/D"}${m.refereeAnalysis.moreCards.second == null ? "" : "%"}
     </p>
-<div style="
-  margin-top:12px;
-  padding:12px;
-  background:#111827;
-  color:#ffffff;
-  border:1px solid #ef4444;
-  border-radius:10px;
-">
 
-<strong style="color:#ef4444;">
-  🟥 RED CARD & PENALTY DETECTOR
-</strong>
-
-${(() => {
-  const r = m.redCardAnalysis || {};
-  const p = m.refereeAnalysis?.penaltyVar;
-
-  const pct = n =>
-    Number.isFinite(n)
-      ? n.toFixed(1) + "%"
-      : "N/D";
-
-  return `
-    <p style="color:#f87171;">
-      ESPULSIONI - FREQUENZE STORICHE
-    </p>
-
-    Partite con rosso - Casa:
-    ${pct(r.home?.redRate)}
-    (${r.home?.sampleSize || 0} gare)
-    <br>
-
-    Partite con rosso - Ospite:
-    ${pct(r.away?.redRate)}
-    (${r.away?.sampleSize || 0} gare)
-    <br>
-
-    Partite con rosso - Arbitro:
-    ${pct(r.referee?.redRate)}
-    (${r.referee?.sampleSize || 0} gare)
-    <br>
-
-    Campionato:
-    ${pct(r.league?.redRate)}
-    (${r.league?.sampleSize || 0} gare)
-
-    <hr style="border-color:#374151;">
-
-    <strong style="color:#fbbf24;">
-      ⚽ PENALTY & VAR
-    </strong>
-
-    <p>
-      Rigori battuti: ${pct(p?.penaltyRate)}
-      <br>
-      Rigori segnati: ${pct(p?.penaltyScoredRate)}
-      <br>
-      Rigori sbagliati: ${pct(p?.penaltyMissedRate)}
-      <br>
-      Eventi VAR: ${pct(p?.varRate)}
-      <br>
-      Rigori confermati VAR: ${pct(p?.varPenaltyRate)}
-      <br>
-      Rigori annullati VAR: ${pct(p?.varCancelledRate)}
-    </p>
-
-    <small>
-      Campione eventi: ${p?.sampleSize || 0} gare.
-      ${p?.sufficientData
-        ? "Storico disponibile"
-        : "Dati insufficienti"}
-      <br>
-      Frequenze osservate, non pronostici.
-      Copertura eventi da verificare.
-    </small>
-  `;
-})()}
-
-</div>
   ` : `
     <small>Storico arbitrale non disponibile.</small>
   `}
@@ -2833,273 +2748,94 @@ ${(() => {
   </article>
 `;
 
-// V78 - INDEPENDENT RED CARD REPORT
+// V80 - TOP EVENT CARDS
 
-const redPct = n =>
-  Number.isFinite(n)
-    ? n.toFixed(1) + "%"
-    : "N/D";
+const v80Valid = (p, min, events) =>
 
-const redTeamRow = (name, p) => `
-  <p>
-    <strong>${escapeHtml(name)}</strong>
-    <br>
-    Espulsa almeno una volta:
-    ${redPct(p?.homeRate)}
-    <br>
-    Avversario espulso:
-    ${redPct(p?.awayRate)}
-    <br>
-    Almeno un rosso nella gara:
-    ${redPct(p?.redRate)}
-    <br>
-    Campione: ${p?.sampleSize || 0} gare
-    ${p?.sufficientData
-      ? ""
-      : " - insufficiente"}
-  </p>
-`;
-
-const redScannerHTML = `
-  <article class="match-card">
-
-    <h2 style="color:#f87171;">
-      🟥 RED CARD EXPERT V78
-    </h2>
-
-    <small>
-      Frequenze storiche,
-      non probabilita validate.
-    </small>
-
-    ${matches.length ? matches.map(m => {
-
-      const r = m.redCardAnalysis || {};
-
-      return `
-        <details class="market-box"
-          style="margin-top:10px;">
-
-          <summary>
-            ${escapeHtml(m.home)} -
-            ${escapeHtml(m.away)}
-          </summary>
-
-          ${redTeamRow(m.home, r.home)}
-
-          ${redTeamRow(m.away, r.away)}
-
-          <p>
-            Arbitro:
-            ${escapeHtml(m.refereeName || "N/D")}
-            <br>
-            Gare con rosso:
-            ${redPct(r.referee?.redRate)}
-            (${r.referee?.sampleSize || 0} gare)
-          </p>
-
-          <p>
-            Campionato:
-            ${redPct(r.league?.redRate)}
-            (${r.league?.sampleSize || 0} gare)
-          </p>
-
-        </details>
-      `;
-
-    }).join("") :
-      "<p>Nessuna partita analizzata.</p>"}
-
-  </article>
-`;
-
-// V78 - INDEPENDENT PENALTY VAR REPORT
-
-const penaltyRow = (name, p, isTeam) => `
-  <p>
-    <strong>${escapeHtml(name)}</strong>
-    <br>
-    Eventi disponibili:
-    ${p?.sampleSize || 0}/${p?.requestedSample || 0} gare
-    <br>
-    ${p?.sufficientData
-      ? "Campione storico disponibile"
-      : "Dati insufficienti"}
-    <br>
-    Gare con rigore battuto:
-    ${redPct(p?.penaltyRate)}
-    <br>
-    Gare con rigore segnato:
-    ${redPct(p?.penaltyScoredRate)}
-    <br>
-    Gare con rigore sbagliato:
-    ${redPct(p?.penaltyMissedRate)}
-    <br>
-
-    ${isTeam ? `
-
-      Rigori a favore:
-      ${redPct(p?.penaltyForRate)}
-      <br>
-      Rigori contro:
-      ${redPct(p?.penaltyAgainstRate)}
-      <br>
-      Campione squadra:
-      ${p?.teamSampleSize || 0} gare
-      ${p?.sufficientTeamData
-        ? ""
-        : " - insufficiente"}
-      <br>
-
-    ` : ""}
-
-    Gare con eventi VAR:
-    ${redPct(p?.varRate)}
-    <br>
-    Rigore confermato VAR:
-    ${redPct(p?.varPenaltyRate)}
-    <br>
-    Rigore annullato VAR:
-    ${redPct(p?.varCancelledRate)}
-  </p>
-`;
-
-const penaltyScannerHTML = `
-  <article class="match-card">
-
-    <h2 style="color:#fbbf24;">
-      ⚽ PENALTY & VAR EXPERT V78
-    </h2>
-
-    <small>
-      Frequenze di gare con eventi registrati.
-      0% indica nessun evento osservato,
-      non assenza certa.
-      VAR non equivale a revisione al monitor.
-    </small>
-
-    ${matches.length ? matches.map(m => {
-
-      const p = m.penaltyVarAnalysis || {};
-
-      return `
-        <details class="market-box"
-          style="margin-top:10px;">
-
-          <summary>
-            ${escapeHtml(m.home)} -
-            ${escapeHtml(m.away)}
-          </summary>
-
-          ${penaltyRow(
-            "Casa: " + m.home,
-            p.home,
-            true
-          )}
-
-          ${penaltyRow(
-            "Ospite: " + m.away,
-            p.away,
-            true
-          )}
-
-          ${penaltyRow(
-            "Arbitro: " +
-            (m.refereeName || "N/D"),
-            p.referee,
-            false
-          )}
-${penaltyRow(
-  "Campionato (altre squadre)",
-  p.league,
-  false
-)}
-        </details>
-      `;
-
-    }).join("") :
-      "<p>Nessuna partita analizzata.</p>"}
-
-  </article>
-`;
-
-// V78 - RED PENALTY VAR ANOMALY SCANNER
-
-const eventCoverageOK = (p, min) =>
   p?.sufficientData === true &&
+
   Number.isInteger(p.sampleSize) &&
+
   p.sampleSize >= min &&
-  Number.isInteger(p.requestedSample) &&
-  p.requestedSample >= p.sampleSize &&
-  p.sampleSize / p.requestedSample >= 0.8;
 
-const redCoverageOK = (p, min) =>
-  p?.sufficientData === true &&
-  Number.isInteger(p.sampleSize) &&
-  p.sampleSize >= min;
+  (!events || (
 
-const eventAnomalies = matches.flatMap(m => {
+    Number.isInteger(p.requestedSample) &&
 
-  const r = m.redCardAnalysis || {};
-  const p = m.penaltyVarAnalysis || {};
+    p.requestedSample >= p.sampleSize &&
 
-  const definitions = [
+    p.sampleSize / p.requestedSample >= 0.8
 
-    ["🟥 Almeno un rosso",
-      r, "redRate", redCoverageOK],
+  ));
 
-    ["⚽ Almeno un rigore battuto",
-      p, "penaltyRate", eventCoverageOK],
+const v80RateOK = n =>
+  Number.isFinite(n) &&
+  n >= 0 && n <= 100;
 
-    ["📺 Evento VAR registrato",
-      p, "varRate", eventCoverageOK],
+const v80Pct = n =>
+  n.toFixed(1) + "%";
 
-    ["📺 Rigore confermato VAR",
-      p, "varPenaltyRate", eventCoverageOK]
+const v80Top = (kind) => {
 
-  ];
+  let complete = 0;
 
-  return definitions.flatMap(
-    ([label, group, key, valid]) => {
+  const signals = matches.flatMap(m => {
 
-      const h = group.home;
-      const a = group.away;
-      const l = group.league;
-      const ref = group.referee;
+    const events = kind !== "red";
 
-      if (
-        !valid(h, 8) ||
-        !valid(a, 8) ||
-        !valid(l, 25)
-      ) {
-        return [];
-      }
+    const g = events
+      ? m.penaltyVarAnalysis
+      : m.redCardAnalysis;
 
-      const rates = [
-        h[key],
-        a[key],
-        l[key]
-      ];
+    const h = g?.home;
+    const a = g?.away;
+    const l = g?.league;
 
-      if (!rates.every(n =>
-        Number.isFinite(n) &&
-        n >= 0 &&
-        n <= 100
-      )) {
-        return [];
-      }
+    if (
+      !v80Valid(h, 8, events) ||
+      !v80Valid(a, 8, events) ||
+      !v80Valid(l, 25, events)
+    ) return [];
 
-      const gap =
-        Math.min(h[key], a[key]) - l[key];
+    const markets = events ? [
 
-      if (gap < 15) return [];
+      ["⚽ Rigore battuto nella gara",
+        "penaltyRate"],
 
-      return [{
+      ["📺 Evento VAR registrato",
+        "varRate"],
 
-        home: m.home,
-        away: m.away,
-        label,
-        gap,
+      ["📺 Rigore confermato VAR",
+        "varPenaltyRate"]
+
+    ] : [
+
+      ["🟥 Almeno un rosso nella gara",
+        "redRate"]
+
+    ];
+
+    const validMarkets =
+      markets.filter(([,key]) =>
+        [h[key], a[key], l[key]]
+          .every(v80RateOK)
+      );
+
+    if (!validMarkets.length) return [];
+
+    complete++;
+
+    return validMarkets.map(([label, key]) => {
+
+      const rate = Math.min(h[key], a[key]);
+
+      const gap = rate - l[key];
+
+      const ref = g?.referee;
+
+      return {
+
+        m, label, rate, gap,
 
         h: h[key],
         a: a[key],
@@ -3109,89 +2845,215 @@ const eventAnomalies = matches.flatMap(m => {
         an: a.sampleSize,
         ln: l.sampleSize,
 
-        ref: valid(ref, 8)
-          ? ref[key]
-          : null
+        ref: v80Valid(ref, 8, events) &&
+          v80RateOK(ref[key])
+            ? ref[key]
+            : null
 
-      }];
-    }
+      };
+
+    }).filter(x =>
+      x.gap >= 15 && x.rate > 0
+    ).sort((x,y) =>
+      y.gap - x.gap ||
+      y.rate - x.rate
+    ).slice(0, 1);
+
+  }).sort((x,y) =>
+    y.gap - x.gap ||
+    y.rate - x.rate
   );
 
-}).sort((a, b) => b.gap - a.gap);
+  return {signals, complete};
+};
 
-const eventScannerHTML = `
-  <article class="match-card">
+const v80EventCard = x => {
 
-    <h2 style="color:#fbbf24;">
-      🟥⚽📺 SCANNER EVENTI V78
-    </h2>
+  const color = x.gap >= 25
+    ? "#22c55e"
+    : "#fbbf24";
 
-    <small>
-      Scostamento minimo +15 punti percentuali
-      per entrambe le squadre.
-      Minimo 8 gare per squadra
-      e 25 per campionato.
-      Tendenze storiche da verificare,
-      non BET.
-    </small>
-<p>
-  ${escapeHtml(v80EventDiagnosticText())}
-</p>
-    ${eventAnomalies.length
-      ? eventAnomalies.map(a => `
+  return `
 
-      <div class="market-box"
-        style="margin-top:10px;">
+    <div class="market-box"
+      style="
+        margin-top:12px;
+        border-left:4px solid ${color};
+        padding:12px;
+      ">
 
-        <strong>
-          ${escapeHtml(a.home)} -
-          ${escapeHtml(a.away)}
+      <strong style="font-size:17px;">
+        ⚽ ${escapeHtml(x.m.home)} -
+        ${escapeHtml(x.m.away)}
+      </strong>
+
+      <br>
+
+      <small>
+        ${escapeHtml(x.m.league || "")}
+      </small>
+
+      <p style="
+        font-weight:700;
+        color:${color};
+        text-decoration:underline;
+      ">
+        ${x.label}
+      </p>
+
+      <div style="
+        font-size:30px;
+        font-weight:800;
+        color:${color};
+      ">
+        ${v80Pct(x.rate)}
+      </div>
+
+      <small>
+        Frequenza minima osservata
+        tra le due squadre
+      </small>
+
+      <p>
+        🏠 ${v80Pct(x.h)}
+        (${x.hn} gare)
+        • ✈️ ${v80Pct(x.a)}
+        (${x.an} gare)
+      </p>
+
+      <div style="
+        background:#1e293b;
+        padding:10px;
+        border-radius:8px;
+      ">
+
+        🏆 Campionato: ${v80Pct(x.l)}
+        (${x.ln} gare)
+
+        <br>
+
+        <strong style="color:${color};">
+
+          Scostamento minimo:
+          +${x.gap.toFixed(1)} punti
+
         </strong>
 
-        <br>
+        ${x.ref != null && x.ref > 0 ? `
 
-        ${a.label}
+          <br>
 
-        <br>
+          Arbitro:
+          ${escapeHtml(
+            x.m.refereeName || "Non indicato"
+          )}
+          • ${v80Pct(x.ref)}
 
-        Casa: ${redPct(a.h)}
-        (${a.hn} gare)
-
-        <br>
-
-        Ospite: ${redPct(a.a)}
-        (${a.an} gare)
-
-        <br>
-
-        Campionato: ${redPct(a.l)}
-        (${a.ln} gare)
-
-        <br>
-
-        Arbitro: ${redPct(a.ref)}
-
-        <br>
-
-        Scostamento minimo:
-        +${a.gap.toFixed(1)} pp
+        ` : ""}
 
       </div>
 
-    `).join("") :
-      "<p>Nessuna tendenza supera i filtri oppure dati insufficienti.</p>"}
+      <small>
+        Tendenza storica,
+        non probabilita validata.
+      </small>
 
-  </article>
-`;
+    </div>
+
+  `;
+};
+
+const v80EventPanel = (title, kind) => {
+
+  const result = v80Top(kind);
+
+  return `
+
+    <article class="match-card">
+
+      <h2 style="color:${
+        kind === "red"
+          ? "#f87171"
+          : "#fbbf24"
+      };">
+
+        ${title}
+
+      </h2>
+
+      <small>
+        Verde: +25 punti o piu.
+        Giallo: +15 punti o piu.
+      </small>
+
+      ${result.signals.length
+
+        ? result.signals
+            .map(v80EventCard)
+            .join("")
+
+        : result.complete === 0
+
+          ? "<p>Storico insufficiente per il confronto.</p>"
+
+          : "<p>Nessuna tendenza supera i filtri.</p>"
+
+      }
+
+      <small>
+        Campioni utilizzabili:
+        ${result.complete}/${matches.length}.
+        Segnali: ${result.signals.length}.
+      </small>
+
+      ${result.complete > 0 &&
+        result.complete < matches.length
+
+        ? "<br><small>Altre gare escluse per dati insufficienti.</small>"
+
+        : ""}
+
+    </article>
+
+  `;
+};
 
 resultsContainer.innerHTML =
+
   anomalyScannerHTML +
-  eventScannerHTML +
-  redScannerHTML +
-  penaltyScannerHTML +
+
+  v80EventPanel(
+    "🟥 RED CARD EXPERT V80", "red"
+  ) +
+
+  v80EventPanel(
+    "⚽ PENALTY & VAR EXPERT V80", "events"
+  ) +
+
+  `<details class="market-box">
+
+    <summary>
+      Diagnostica eventi API
+    </summary>
+
+    <p>
+      ${escapeHtml(v80EventDiagnosticText())}
+    </p>
+
+    <small>
+      Copertura effettiva degli eventi
+      da verificare.
+      VAR non equivale a revisione al monitor.
+    </small>
+
+  </details>` +
+
   renderCornerCardAiAgent(matches) +
+
   renderCornerCardModerateSlip(matches) +
+
   renderHighOddsCornerCardSlip(matches) +
+
   matches.map(renderMatchCard).join("");
   
   // V6 STUDIO TV - Esporta corner e cartellini
