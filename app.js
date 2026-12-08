@@ -2835,7 +2835,7 @@ const v80Top = (kind) => {
 
       return {
 
-        m, label, rate, gap,
+        m, label, key, rate, gap,
 
         h: h[key],
         a: a[key],
@@ -2966,7 +2966,122 @@ const v80EventCard = x => {
 const v80EventPanel = (title, kind) => {
 
   const result = v80Top(kind);
+// V81 - PROSPECTIVE EVENT VALIDATION
 
+try {
+
+  const storageKey = "V81_EVENT_VALIDATION";
+
+  const raw = localStorage.getItem(storageKey);
+
+  const archive =
+    raw === null ? [] : JSON.parse(raw);
+
+  if (!Array.isArray(archive)) {
+    throw new Error("Archivio eventi non valido");
+  }
+
+  const ids = new Set(
+    archive.map(x => x?.id)
+  );
+
+  const now = Date.now();
+
+  let changed = false;
+
+  for (const x of result.signals) {
+
+    const source = x.m.raw || x.m;
+
+    const fixture = source?.fixture;
+
+    const fixtureId = Number(fixture?.id);
+
+    const kickoff = Date.parse(
+      fixture?.date || ""
+    );
+
+    const homeId = Number(
+      source?.teams?.home?.id
+    );
+
+    const awayId = Number(
+      source?.teams?.away?.id
+    );
+
+    if (
+      !Number.isSafeInteger(fixtureId) ||
+      fixtureId <= 0 ||
+      !Number.isSafeInteger(homeId) ||
+      homeId <= 0 ||
+      !Number.isSafeInteger(awayId) ||
+      awayId <= 0 ||
+      homeId === awayId ||
+      fixture?.status?.short !== "NS" ||
+      !Number.isFinite(kickoff) ||
+      kickoff <= now ||
+      ![
+        "redRate",
+        "penaltyRate",
+        "varRate",
+        "varPenaltyRate"
+      ].includes(x.key)
+    ) continue;
+
+    const id =
+      "V81:" + fixtureId + ":" + x.key;
+
+    if (ids.has(id)) continue;
+
+    archive.push({
+
+      id,
+      fixtureId,
+      homeId,
+      awayId,
+
+      home: x.m.home,
+      away: x.m.away,
+
+      date: new Date(kickoff).toISOString(),
+      createdAt: new Date(now).toISOString(),
+
+      model: "V81",
+      market: x.key,
+
+      rate: x.rate,
+      gap: x.gap,
+
+      homeRate: x.h,
+      awayRate: x.a,
+      leagueRate: x.l,
+
+      homeSample: x.hn,
+      awaySample: x.an,
+      leagueSample: x.ln,
+
+      status: "pending",
+      result: null
+
+    });
+
+    ids.add(id);
+
+    changed = true;
+  }
+
+  if (changed) {
+
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(archive)
+    );
+  }
+
+} catch (error) {
+
+  console.warn("Registro eventi V81:", error);
+}
   return `
 
     <article class="match-card">
