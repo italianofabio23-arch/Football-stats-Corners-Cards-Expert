@@ -833,6 +833,7 @@ searchBtn.addEventListener("click", async () => {
     // V78 - PENALTY VAR GUARDIAN RESET
 
 penaltyVarRequests = 0;
+    v80EventDiag.clear();
     refreshAnomalyCaches();
 
     const selectedLeagues = getSelectedLeagues();
@@ -3133,7 +3134,9 @@ const eventScannerHTML = `
       Tendenze storiche da verificare,
       non BET.
     </small>
-
+<p>
+  ${escapeHtml(v80EventDiagnosticText())}
+</p>
     ${eventAnomalies.length
       ? eventAnomalies.map(a => `
 
@@ -5052,6 +5055,10 @@ async function fetchFixtureStatistics(fixtureId) {
 const fixtureEventsCache = new Map();
 
 // PENALTY & VAR DETECTOR V1
+// V80 - EVENT RECOVERY DIAGNOSTIC
+
+const v80EventDiag = new Map();
+
 async function fetchFixtureEvents(fixtureId) {
 
   const id = Number(fixtureId);
@@ -5060,40 +5067,68 @@ async function fetchFixtureEvents(fixtureId) {
     return null;
   }
 
+  const mark = reason =>
+    v80EventDiag.set(id, reason);
+
   if (fixtureEventsCache.has(id)) {
-    return fixtureEventsCache.get(id);
+
+    const events =
+      await fixtureEventsCache.get(id);
+
+    if (
+      Array.isArray(events) &&
+      events.length &&
+      !v80EventDiag.has(id)
+    ) {
+      mark("cache");
+    }
+
+    return events;
   }
 
   const request = (async () => {
-
-    // V78 - PERMANENT EVENTS DATABASE
 
     const key = "V78_FIXTURE_EVENTS:" + id;
 
     try {
 
       const saved = await v76ReadStorage(key);
+      const age = Date.now() - saved?.savedAt;
 
       if (
-        saved &&
-        Number.isFinite(saved.savedAt) &&
-        Date.now() - saved.savedAt >= 0 &&
-        Date.now() - saved.savedAt <
-          30 * 86400000 &&
+        Number.isFinite(age) &&
+        age >= 0 &&
+        age < 30 * 86400000 &&
         Array.isArray(saved.events) &&
-        saved.events.length > 0
+        saved.events.length
       ) {
+
+        mark("cache");
+
         return saved.events;
       }
 
     } catch (error) {
+
       console.warn("Lettura archivio eventi:", error);
     }
 
+    if (v6SearchMetrics?.guardianStop) {
+
+      mark("guardian");
+
+      return null;
+    }
+
     if (
-      penaltyVarRequests >= PENALTY_VAR_MAX_REQUESTS ||
-      v6SearchMetrics?.guardianStop
-    ) return null;
+      penaltyVarRequests >=
+      PENALTY_VAR_MAX_REQUESTS
+    ) {
+
+      mark("budget");
+
+      return null;
+    }
 
     penaltyVarRequests++;
 
@@ -5106,23 +5141,36 @@ async function fetchFixtureEvents(fixtureId) {
     });
 
     if (!response.ok) {
-      throw new Error(
-        "Events HTTP " + response.status
-      );
+
+      mark("HTTP " + response.status);
+
+      return null;
     }
 
     const data = await response.json();
 
-    if (Object.keys(data.errors || {}).length) {
-      throw new Error("Errore API eventi");
-    }
+    if (Object.keys(data?.errors || {}).length) {
 
-    if (
-      !Array.isArray(data.response) ||
-      !data.response.length
-    ) {
+      mark("errore API");
+
       return null;
     }
+
+    if (!Array.isArray(data?.response)) {
+
+      mark("formato non valido");
+
+      return null;
+    }
+
+    if (!data.response.length) {
+
+      mark("vuoto");
+
+      return null;
+    }
+
+    mark("ricevuti");
 
     try {
 
@@ -5132,6 +5180,7 @@ async function fetchFixtureEvents(fixtureId) {
       });
 
     } catch (error) {
+
       console.warn("Salvataggio eventi:", error);
     }
 
@@ -5146,7 +5195,9 @@ async function fetchFixtureEvents(fixtureId) {
     const events = await request;
 
     if (!Array.isArray(events) || !events.length) {
+
       fixtureEventsCache.delete(id);
+
       return null;
     }
 
@@ -5156,11 +5207,40 @@ async function fetchFixtureEvents(fixtureId) {
 
     fixtureEventsCache.delete(id);
 
-    console.warn("Penalty VAR Detector:", error);
+    mark(
+      v6SearchMetrics?.guardianStop
+        ? "guardian"
+        : "errore rete/JSON"
+    );
 
     return null;
   }
 }
+
+function v80EventDiagnosticText() {
+
+  const totals = {};
+
+  for (const reason of v80EventDiag.values()) {
+
+    totals[reason] =
+      (totals[reason] || 0) + 1;
+  }
+
+  return "Partite distinte: " +
+    v80EventDiag.size +
+
+    " | Tentativi nuovi: " +
+    penaltyVarRequests + "/" +
+    PENALTY_VAR_MAX_REQUESTS +
+
+    " | " +
+
+    (Object.entries(totals)
+      .map(([k,v]) => k + ": " + v)
+      .join(" | ") ||
+      "Nessun evento richiesto");
+  }
 // V78 - PENALTY & VAR TEAM EVENT PARSER
 
 function parsePenaltyVarEvents(
