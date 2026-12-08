@@ -2767,9 +2767,116 @@ const redScannerHTML = `
   </article>
 `;
 
+// V78 - INDEPENDENT PENALTY VAR REPORT
+
+const penaltyRow = (name, p, isTeam) => `
+  <p>
+    <strong>${escapeHtml(name)}</strong>
+    <br>
+    Eventi disponibili:
+    ${p?.sampleSize || 0}/${p?.requestedSample || 0} gare
+    <br>
+    ${p?.sufficientData
+      ? "Campione storico disponibile"
+      : "Dati insufficienti"}
+    <br>
+    Gare con rigore battuto:
+    ${redPct(p?.penaltyRate)}
+    <br>
+    Gare con rigore segnato:
+    ${redPct(p?.penaltyScoredRate)}
+    <br>
+    Gare con rigore sbagliato:
+    ${redPct(p?.penaltyMissedRate)}
+    <br>
+
+    ${isTeam ? `
+
+      Rigori a favore:
+      ${redPct(p?.penaltyForRate)}
+      <br>
+      Rigori contro:
+      ${redPct(p?.penaltyAgainstRate)}
+      <br>
+      Campione squadra:
+      ${p?.teamSampleSize || 0} gare
+      ${p?.sufficientTeamData
+        ? ""
+        : " - insufficiente"}
+      <br>
+
+    ` : ""}
+
+    Gare con eventi VAR:
+    ${redPct(p?.varRate)}
+    <br>
+    Rigore confermato VAR:
+    ${redPct(p?.varPenaltyRate)}
+    <br>
+    Rigore annullato VAR:
+    ${redPct(p?.varCancelledRate)}
+  </p>
+`;
+
+const penaltyScannerHTML = `
+  <article class="match-card">
+
+    <h2 style="color:#fbbf24;">
+      ⚽ PENALTY & VAR EXPERT V78
+    </h2>
+
+    <small>
+      Frequenze di gare con eventi registrati.
+      0% indica nessun evento osservato,
+      non assenza certa.
+      VAR non equivale a revisione al monitor.
+    </small>
+
+    ${matches.length ? matches.map(m => {
+
+      const p = m.penaltyVarAnalysis || {};
+
+      return `
+        <details class="market-box"
+          style="margin-top:10px;">
+
+          <summary>
+            ${escapeHtml(m.home)} -
+            ${escapeHtml(m.away)}
+          </summary>
+
+          ${penaltyRow(
+            "Casa: " + m.home,
+            p.home,
+            true
+          )}
+
+          ${penaltyRow(
+            "Ospite: " + m.away,
+            p.away,
+            true
+          )}
+
+          ${penaltyRow(
+            "Arbitro: " +
+            (m.refereeName || "N/D"),
+            p.referee,
+            false
+          )}
+
+        </details>
+      `;
+
+    }).join("") :
+      "<p>Nessuna partita analizzata.</p>"}
+
+  </article>
+`;
+
 resultsContainer.innerHTML =
   anomalyScannerHTML +
   redScannerHTML +
+  penaltyScannerHTML +
   renderCornerCardAiAgent(matches) +
   renderCornerCardModerateSlip(matches) +
   renderHighOddsCornerCardSlip(matches) +
