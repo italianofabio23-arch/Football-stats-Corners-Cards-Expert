@@ -5835,23 +5835,87 @@ const recentFixturesCache = new Map();
 
 const leagueAnomalyCache = new Map();
 
-async function fetchLeagueAnomalyFixtures(leagueId, season) {
+// V79 - PERMANENT LEAGUE HISTORY CACHE
+
+async function fetchLeagueAnomalyFixtures(
+  leagueId, season
+) {
 
   const id = Number(leagueId);
   const year = Number(season);
 
-  if (!Number.isInteger(id) || id <= 0 ||
-      !Number.isInteger(year) || year < 2000) {
+  if (
+    !Number.isInteger(id) || id <= 0 ||
+    !Number.isInteger(year) || year < 2000
+  ) {
     return [];
   }
 
   const key = id + "-" + year;
 
+  const storageKey =
+    "V79_LEAGUE_HISTORY:" + key;
+
+  const maxAge = 6 * 60 * 60 * 1000;
+
   if (leagueAnomalyCache.has(key)) {
     return leagueAnomalyCache.get(key);
   }
 
+  const clean = fixtures => {
+
+    const seen = new Set();
+
+    return fixtures.filter(g => {
+
+      const fid = Number(g?.fixture?.id);
+      const time = Number(g?.fixture?.timestamp);
+
+      if (
+        !Number.isSafeInteger(fid) ||
+        fid <= 0 ||
+        seen.has(fid) ||
+        g?.fixture?.status?.short !== "FT" ||
+        !Number.isFinite(time) ||
+        time <= 0 ||
+        time * 1000 >= Date.now()
+      ) return false;
+
+      seen.add(fid);
+
+      return true;
+
+    }).sort((a, b) =>
+      b.fixture.timestamp -
+      a.fixture.timestamp
+    );
+  };
+
   const request = (async () => {
+
+    try {
+
+      const saved =
+        await v76ReadStorage(storageKey);
+
+      const age = Date.now() - saved?.savedAt;
+
+      if (
+        Number.isFinite(age) &&
+        age >= 0 &&
+        age < maxAge &&
+        Array.isArray(saved.fixtures)
+      ) {
+
+        const fixtures = clean(saved.fixtures);
+
+        if (fixtures.length) return fixtures;
+      }
+
+    } catch (error) {
+
+      console.warn("Cache campionato:", error);
+    }
 
     const url = BACKEND +
       "/api/football?path=%2Ffixtures&league=" +
@@ -5862,36 +5926,66 @@ async function fetchLeagueAnomalyFixtures(leagueId, season) {
     });
 
     if (!response.ok) {
-      throw new Error("Storico campionato non disponibile");
+
+      throw new Error(
+        "Storico campionato HTTP " +
+        response.status
+      );
     }
 
     const data = await response.json();
 
-    if (!Array.isArray(data.response) ||
-        Object.keys(data.errors || {}).length > 0) {
-      throw new Error("Dati campionato non validi");
+    if (
+      !Array.isArray(data.response) ||
+      Object.keys(data.errors || {}).length > 0
+    ) {
+
+      throw new Error(
+        "Dati campionato non validi"
+      );
     }
 
-    return data.response
-      .filter(g =>
-        g?.fixture?.status?.short === "FT" &&
-        Number(g?.fixture?.timestamp) > 0 &&
-        Number(g.fixture.timestamp) * 1000 < Date.now()
-      )
-      .sort((a, b) =>
-        b.fixture.timestamp - a.fixture.timestamp
-      )
-      ;
+    const fixtures = clean(data.response);
+
+    if (fixtures.length) {
+
+      try {
+
+        await v76WriteStorage(storageKey, {
+          savedAt: Date.now(),
+          fixtures
+        });
+
+      } catch (error) {
+
+        console.warn(
+          "Salvataggio campionato:", error
+        );
+      }
+    }
+
+    return fixtures;
 
   })();
 
   leagueAnomalyCache.set(key, request);
 
   try {
-    return await request;
+
+    const fixtures = await request;
+
+    if (!fixtures.length) {
+      leagueAnomalyCache.delete(key);
+    }
+
+    return fixtures;
+
   } catch (error) {
+
     leagueAnomalyCache.delete(key);
+
     console.warn(error);
+
     return [];
   }
 }
