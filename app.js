@@ -5011,42 +5011,90 @@ async function fetchFixtureEvents(fixtureId) {
 
     const data = await response.json();
 
-    if (Object.keys(data?.errors || {}).length) {
+  // V80.2 - EVENT RESPONSE ADAPTER
 
-      mark("errore API");
+const eventArray = list =>
+  Array.isArray(list) && list.every(e =>
+    e &&
+    typeof e.type === "string" &&
+    typeof e.detail === "string" &&
+    e.time &&
+    typeof e.time === "object"
+  );
 
-      return null;
+const keys = value =>
+  value && typeof value === "object"
+    ? Object.keys(value).slice(0, 10).join(",")
+    : typeof value;
+
+let events = null;
+
+for (const body of [data, data?.data]) {
+
+  if (!body) continue;
+
+  if (Object.keys(body.errors || {}).length) {
+    mark("errore API");
+    return null;
+  }
+
+  for (const list of [
+    body.response,
+    body.events,
+    body
+  ]) {
+
+    if (eventArray(list)) {
+      events = list;
+      break;
     }
 
-    if (!Array.isArray(data?.response)) {
+    if (Array.isArray(list)) {
 
-      mark("formato non valido");
+      const exact = list.find(g =>
+        Number(g?.fixture?.id) === id
+      );
 
-      return null;
+      if (eventArray(exact?.events)) {
+        events = exact.events;
+        break;
+      }
     }
+  }
 
-    if (!data.response.length) {
+  if (events !== null) break;
+}
 
-      mark("vuoto");
+if (events === null) {
 
-      return null;
-    }
+  mark(
+    "formato: " + keys(data) +
+    " / response: " + keys(data?.response)
+  );
 
-    mark("ricevuti");
+  return null;
+}
 
-    try {
+if (!events.length) {
+  mark("vuoto");
+  return null;
+}
 
-      await v76WriteStorage(key, {
-        savedAt: Date.now(),
-        events: data.response
-      });
+mark("ricevuti");
 
-    } catch (error) {
+try {
 
-      console.warn("Salvataggio eventi:", error);
-    }
+  await v76WriteStorage(key, {
+    savedAt: Date.now(),
+    events
+  });
 
-    return data.response;
+} catch (error) {
+
+  console.warn("Salvataggio eventi:", error);
+}
+
+return events;
 
   })();
 
