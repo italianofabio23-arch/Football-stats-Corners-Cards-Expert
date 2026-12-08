@@ -4745,7 +4745,12 @@ async function fetchFixtureEvents(fixtureId) {
     return null;
   }
 }
-function parsePenaltyVarEvents(events) {
+// V78 - PENALTY & VAR TEAM EVENT PARSER
+
+function parsePenaltyVarEvents(
+  events, teamId = null
+) {
+
   if (!Array.isArray(events) || !events.length) {
     return null;
   }
@@ -4758,12 +4763,20 @@ function parsePenaltyVarEvents(events) {
     penaltyMissed: 0,
     varPenaltyConfirmed: 0,
     varPenaltyCancelled: 0,
-    varEvents: 0
+    varEvents: 0,
+    penaltyFor: 0,
+    penaltyAgainst: 0,
+    teamCoverage: teamId != null
   };
 
   const seen = new Set();
 
   for (const event of events) {
+
+    if (!event || typeof event !== "object") {
+      continue;
+    }
+
     const type = normalize(event.type);
     const detail = normalize(event.detail);
 
@@ -4776,19 +4789,41 @@ function parsePenaltyVarEvents(events) {
     ]);
 
     if (seen.has(key)) continue;
+
     seen.add(key);
 
-    if (type === "goal") {
+    if (
+      type === "goal" &&
+      ["penalty", "missed penalty"].includes(detail)
+    ) {
+
       if (detail === "penalty") {
         result.penaltyScored++;
+      } else {
+        result.penaltyMissed++;
       }
 
-      if (detail === "missed penalty") {
-        result.penaltyMissed++;
+      if (teamId != null) {
+
+        const id = Number(event.team?.id);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+
+          result.teamCoverage = false;
+
+        } else if (id === Number(teamId)) {
+
+          result.penaltyFor++;
+
+        } else {
+
+          result.penaltyAgainst++;
+        }
       }
     }
 
     if (type === "var") {
+
       result.varEvents++;
 
       if (detail === "penalty confirmed") {
@@ -4802,7 +4837,7 @@ function parsePenaltyVarEvents(events) {
   }
 
   return result;
-}
+    }
 function buildPenaltyVarProfile(samples) {
   const valid = (samples || []).filter(
     s => s && Number.isInteger(s.penaltyScored)
