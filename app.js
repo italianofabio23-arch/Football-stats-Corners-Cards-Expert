@@ -7344,12 +7344,40 @@ if (refereeAnalysis) {
     console.warn("Analisi arbitro non disponibile");
   }
 }
+// V78 - PENALTY VAR TEAM CONNECTION
 
+const [homePenaltyVar, awayPenaltyVar] =
+  await Promise.all([
+
+    buildHistoricalPenaltyVar(
+      homeAnomalyFixtures,
+      homeTeamId
+    ).catch(error => {
+      console.warn("Penalty VAR casa:", error);
+      return null;
+    }),
+
+    buildHistoricalPenaltyVar(
+      awayAnomalyFixtures,
+      awayTeamId
+    ).catch(error => {
+      console.warn("Penalty VAR ospite:", error);
+      return null;
+    })
+
+  ]);
 return {
   ...match,
   realAnomalies,
   refereeName,
   refereeAnalysis,
+  // V78 - MATCH PENALTY VAR PROFILES
+
+penaltyVarAnalysis: {
+  home: homePenaltyVar,
+  away: awayPenaltyVar,
+  referee: refereeAnalysis?.penaltyVar || null
+},
     // RED CARD TEAM INTELLIGENCE
   redCardAnalysis: {
     home: buildRedCardDetector({
