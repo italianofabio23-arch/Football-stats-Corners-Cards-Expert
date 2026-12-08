@@ -5309,7 +5309,7 @@ function buildPenaltyVarProfile(samples) {
 
 let penaltyVarRequests = 0;
 
-const PENALTY_VAR_MAX_REQUESTS = 12;
+const PENALTY_VAR_MAX_REQUESTS = 60;
 
 async function buildHistoricalPenaltyVar(
   fixtures, teamId = null, maxFixtures = 12
