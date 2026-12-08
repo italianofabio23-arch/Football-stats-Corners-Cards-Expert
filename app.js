@@ -2687,8 +2687,89 @@ ${(() => {
   </article>
 `;
 
+// V78 - INDEPENDENT RED CARD REPORT
+
+const redPct = n =>
+  Number.isFinite(n)
+    ? n.toFixed(1) + "%"
+    : "N/D";
+
+const redTeamRow = (name, p) => `
+  <p>
+    <strong>${escapeHtml(name)}</strong>
+    <br>
+    Espulsa almeno una volta:
+    ${redPct(p?.homeRate)}
+    <br>
+    Avversario espulso:
+    ${redPct(p?.awayRate)}
+    <br>
+    Almeno un rosso nella gara:
+    ${redPct(p?.redRate)}
+    <br>
+    Campione: ${p?.sampleSize || 0} gare
+    ${p?.sufficientData
+      ? ""
+      : " - insufficiente"}
+  </p>
+`;
+
+const redScannerHTML = `
+  <article class="match-card">
+
+    <h2 style="color:#f87171;">
+      🟥 RED CARD EXPERT V78
+    </h2>
+
+    <small>
+      Frequenze storiche,
+      non probabilita validate.
+    </small>
+
+    ${matches.length ? matches.map(m => {
+
+      const r = m.redCardAnalysis || {};
+
+      return `
+        <details class="market-box"
+          style="margin-top:10px;">
+
+          <summary>
+            ${escapeHtml(m.home)} -
+            ${escapeHtml(m.away)}
+          </summary>
+
+          ${redTeamRow(m.home, r.home)}
+
+          ${redTeamRow(m.away, r.away)}
+
+          <p>
+            Arbitro:
+            ${escapeHtml(m.refereeName || "N/D")}
+            <br>
+            Gare con rosso:
+            ${redPct(r.referee?.redRate)}
+            (${r.referee?.sampleSize || 0} gare)
+          </p>
+
+          <p>
+            Campionato:
+            ${redPct(r.league?.redRate)}
+            (${r.league?.sampleSize || 0} gare)
+          </p>
+
+        </details>
+      `;
+
+    }).join("") :
+      "<p>Nessuna partita analizzata.</p>"}
+
+  </article>
+`;
+
 resultsContainer.innerHTML =
   anomalyScannerHTML +
+  redScannerHTML +
   renderCornerCardAiAgent(matches) +
   renderCornerCardModerateSlip(matches) +
   renderHighOddsCornerCardSlip(matches) +
