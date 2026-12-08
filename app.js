@@ -657,7 +657,84 @@ function readV79Usage() {
 
   return usage;
 }
+// V79 - LIVE LOCAL API COUNTER
 
+const v79ApiInfo =
+  document.createElement("p");
+
+v79ApiInfo.id = "v79ApiInfo";
+v79ApiInfo.className = "panel-note";
+
+resultsInfo.insertAdjacentElement(
+  "afterend", v79ApiInfo
+);
+
+function renderV79ApiInfo() {
+
+  const usage = readV79Usage();
+
+  const remaining = Math.max(
+    0, V76_API_DAILY_LIMIT - usage.calls
+  );
+
+  const paused =
+    Number(usage.blockedUntil || 0) > Date.now();
+
+  const scan =
+    v6SearchMetrics?.requests || 0;
+
+  const scanStopped =
+    v6SearchMetrics?.guardianStop === true;
+
+  v79ApiInfo.textContent =
+
+    "V79 Guardian | Budget locale: " +
+    usage.calls + "/" + V76_API_DAILY_LIMIT +
+
+    " | Residue: " + remaining +
+
+    " | Scansione: " + scan + "/" +
+    V79_SCAN_LIMIT +
+
+    (paused
+      ? " | Pausa HTTP 429"
+      : remaining === 0
+      ? " | Budget esaurito"
+      : scanStopped || scan >= V79_SCAN_LIMIT
+      ? " | Scansione al limite"
+      : " | Attivo");
+
+  v79ApiInfo.style.color =
+
+    paused || remaining === 0
+      ? "#ef4444"
+      : scanStopped ||
+        scan >= V79_SCAN_LIMIT ||
+        remaining < 300
+      ? "#fbbf24"
+      : "#22c55e";
+}
+
+renderV79ApiInfo();
+
+window.addEventListener("storage", event => {
+
+  if (
+    event.key === V76_API_STORAGE ||
+    event.key === null
+  ) {
+    renderV79ApiInfo();
+  }
+});
+
+document.addEventListener(
+  "visibilitychange", () => {
+
+    if (!document.hidden) {
+      renderV79ApiInfo();
+    }
+  }
+);
 const fetch = async (...args) => {
 
   const usage = readV79Usage();
@@ -707,7 +784,7 @@ const fetch = async (...args) => {
   if (v6SearchMetrics) {
     v6SearchMetrics.requests++;
   }
-
+renderV79ApiInfo();
   const response = await window.fetch(...args);
 
   if (response.status === 429) {
@@ -736,7 +813,7 @@ const fetch = async (...args) => {
       V76_API_STORAGE,
       JSON.stringify(current)
     );
-
+renderV79ApiInfo();
     stop("API Guardian: HTTP 429, pausa attiva");
   }
 
@@ -791,7 +868,7 @@ penaltyVarRequests = 0;
     resultsInfo.textContent +=
       " | API backend: " + metrics.requests +
       " | Tempo: " + seconds + " s";
-
+renderV79ApiInfo();
     v6SearchMetrics = null;
     stopLoading();
   }
