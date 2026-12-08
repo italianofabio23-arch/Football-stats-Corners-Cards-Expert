@@ -2863,7 +2863,11 @@ const penaltyScannerHTML = `
             p.referee,
             false
           )}
-
+${penaltyRow(
+  "Campionato (altre squadre)",
+  p.league,
+  false
+)}
         </details>
       `;
 
@@ -5013,7 +5017,7 @@ let penaltyVarRequests = 0;
 const PENALTY_VAR_MAX_REQUESTS = 12;
 
 async function buildHistoricalPenaltyVar(
-  fixtures, teamId = null
+  fixtures, teamId = null, maxFixtures = 12
 ) {
 
   const samples = [];
@@ -5038,7 +5042,7 @@ async function buildHistoricalPenaltyVar(
       Date.parse(b.fixture.date) -
       Date.parse(a.fixture.date)
     )
-    .slice(0, 12);
+    .slice(0, maxFixtures);
 
   for (const game of finished) {
 
@@ -7473,6 +7477,64 @@ const [homePenaltyVar, awayPenaltyVar] =
     })
 
   ]);
+    // V78 - PENALTY VAR LEAGUE BASELINE
+
+let leaguePenaltyVar = null;
+
+if (!v6SearchMetrics?.guardianStop) {
+
+  try {
+
+    const leagueFixtures =
+      await fetchLeagueAnomalyFixtures(
+        sourceGame?.league?.id,
+        sourceGame?.league?.season
+      );
+
+    const excluded = new Set([
+      Number(homeTeamId),
+      Number(awayTeamId)
+    ]);
+
+    const comparisonFixtures =
+      leagueFixtures.filter(g => {
+
+        const ids = [
+          Number(g.teams?.home?.id),
+          Number(g.teams?.away?.id)
+        ];
+
+        return ids.every(id =>
+          Number.isSafeInteger(id) &&
+          id > 0 &&
+          !excluded.has(id)
+        ) && ids[0] !== ids[1];
+
+      });
+
+    const profile =
+      await buildHistoricalPenaltyVar(
+        comparisonFixtures, null, 40
+      );
+
+    leaguePenaltyVar = {
+
+      ...profile,
+
+      sufficientData:
+        profile.sampleSize >= 25 &&
+        profile.requestedSample >= 25 &&
+        profile.sampleSize /
+          profile.requestedSample >= 0.8
+    };
+
+  } catch (error) {
+
+    console.warn(
+      "Penalty VAR campionato:", error
+    );
+  }
+}
 return {
   ...match,
   realAnomalies,
@@ -7483,7 +7545,8 @@ return {
 penaltyVarAnalysis: {
   home: homePenaltyVar,
   away: awayPenaltyVar,
-  referee: refereeAnalysis?.penaltyVar || null
+  referee: refereeAnalysis?.penaltyVar || null,
+league: leaguePenaltyVar
 },
     // RED CARD TEAM INTELLIGENCE
   redCardAnalysis: {
