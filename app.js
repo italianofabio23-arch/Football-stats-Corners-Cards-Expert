@@ -4921,7 +4921,9 @@ const fixtureEventsCache = new Map();
 
 const v80EventDiag = new Map();
 
-async function fetchFixtureEvents(fixtureId) {
+async function fetchFixtureEvents(
+  fixtureId, profileBudget = null
+) {
 
   const id = Number(fixtureId);
 
@@ -4991,7 +4993,23 @@ async function fetchFixtureEvents(fixtureId) {
 
       return null;
     }
+// V81 - PROFILE EVENT BUDGET
 
+if (
+  profileBudget &&
+  profileBudget.used >= profileBudget.max
+) {
+
+  if (!v80EventDiag.has(id)) {
+    mark("budget profilo");
+  }
+
+  return null;
+}
+
+if (profileBudget) {
+  profileBudget.used++;
+}
     penaltyVarRequests++;
 
     const url = BACKEND +
@@ -5317,7 +5335,16 @@ async function buildHistoricalPenaltyVar(
 
   const samples = [];
   const seen = new Set();
+// V81 - SMART PROFILE BUDGET
 
+const profileBudget = {
+  used: 0,
+  max: teamId != null
+    ? 8
+    : maxFixtures >= 40
+      ? 10
+      : 4
+};
   const finished = (fixtures || [])
     .filter(g =>
 
@@ -5354,7 +5381,7 @@ async function buildHistoricalPenaltyVar(
     try {
 
       const events =
-        await fetchFixtureEvents(id);
+        await fetchFixtureEvents(id, profileBudget);
 
       const parsed =
         parsePenaltyVarEvents(events, teamId);
