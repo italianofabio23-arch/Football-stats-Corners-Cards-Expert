@@ -4556,6 +4556,7 @@ const fixtureEventsCache = new Map();
 
 // PENALTY & VAR DETECTOR V1
 async function fetchFixtureEvents(fixtureId) {
+
   const id = Number(fixtureId);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
@@ -4567,6 +4568,38 @@ async function fetchFixtureEvents(fixtureId) {
   }
 
   const request = (async () => {
+
+    // V78 - PERMANENT EVENTS DATABASE
+
+    const key = "V78_FIXTURE_EVENTS:" + id;
+
+    try {
+
+      const saved = await v76ReadStorage(key);
+
+      if (
+        saved &&
+        Number.isFinite(saved.savedAt) &&
+        Date.now() - saved.savedAt >= 0 &&
+        Date.now() - saved.savedAt <
+          30 * 86400000 &&
+        Array.isArray(saved.events) &&
+        saved.events.length > 0
+      ) {
+        return saved.events;
+      }
+
+    } catch (error) {
+      console.warn("Lettura archivio eventi:", error);
+    }
+
+    if (
+      penaltyVarRequests >= PENALTY_VAR_MAX_REQUESTS ||
+      v6SearchMetrics?.guardianStop
+    ) return null;
+
+    penaltyVarRequests++;
+
     const url = BACKEND +
       "/api/football?fixture=" + id +
       "&path=%2Ffixtures%2Fevents";
@@ -4576,7 +4609,9 @@ async function fetchFixtureEvents(fixtureId) {
     });
 
     if (!response.ok) {
-      throw new Error("Events HTTP " + response.status);
+      throw new Error(
+        "Events HTTP " + response.status
+      );
     }
 
     const data = await response.json();
@@ -4585,19 +4620,35 @@ async function fetchFixtureEvents(fixtureId) {
       throw new Error("Errore API eventi");
     }
 
-    if (!Array.isArray(data.response)) {
-      throw new Error("Eventi non disponibili");
+    if (
+      !Array.isArray(data.response) ||
+      !data.response.length
+    ) {
+      return null;
+    }
+
+    try {
+
+      await v76WriteStorage(key, {
+        savedAt: Date.now(),
+        events: data.response
+      });
+
+    } catch (error) {
+      console.warn("Salvataggio eventi:", error);
     }
 
     return data.response;
+
   })();
 
   fixtureEventsCache.set(id, request);
 
   try {
+
     const events = await request;
 
-    if (!events.length) {
+    if (!Array.isArray(events) || !events.length) {
       fixtureEventsCache.delete(id);
       return null;
     }
@@ -4605,11 +4656,14 @@ async function fetchFixtureEvents(fixtureId) {
     return events;
 
   } catch (error) {
+
     fixtureEventsCache.delete(id);
+
     console.warn("Penalty VAR Detector:", error);
+
     return null;
   }
-    }
+}
 function parsePenaltyVarEvents(events) {
   if (!Array.isArray(events) || !events.length) {
     return null;
@@ -4737,13 +4791,6 @@ async function buildHistoricalPenaltyVar(fixtures) {
         id <= 0 || seen.has(id)) continue;
 
     seen.add(id);
-
-    if (!fixtureEventsCache.has(id)) {
-      if (penaltyVarRequests >=
-          PENALTY_VAR_MAX_REQUESTS) break;
-
-      penaltyVarRequests++;
-    }
 
     try {
       const events = await fetchFixtureEvents(id);
