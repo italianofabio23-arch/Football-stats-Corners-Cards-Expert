@@ -7476,8 +7476,8 @@ function countVenue(history, teamId, side) {
 const needsRecovery =
   homeHistory.length < 20 ||
   awayHistory.length < 20 ||
-  countVenue(homeHistory, homeTeamId, "home") < 8 ||
-  countVenue(awayHistory, awayTeamId, "away") < 8;
+  countVenue(homeHistory, homeTeamId, "home") < 30 ||
+countVenue(awayHistory, awayTeamId, "away") < 30;
 
 const leagueId = Number(sourceGame?.league?.id);
 const previousSeason =
@@ -7597,7 +7597,49 @@ const homeAnomalyFixtures = homeHistory.filter(
 const awayAnomalyFixtures = awayHistory.filter(
   game => Number(game?.teams?.away?.id) === awayTeamId
 ).slice(0, 10);
+// V81 - EXTENDED EVENT HISTORY
 
+const eventVenueHistory = (
+  history, teamId, side
+) => {
+
+  const seen = new Set();
+
+  return (history || []).filter(g => {
+
+    const id = Number(g?.fixture?.id);
+
+    const time = Date.parse(g?.fixture?.date);
+
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      seen.has(id) ||
+      g?.fixture?.status?.short !== "FT" ||
+      !Number.isFinite(time) ||
+      time >= Date.now() ||
+      Number(g?.teams?.[side]?.id) !== teamId
+    ) return false;
+
+    seen.add(id);
+
+    return true;
+
+  }).sort((a,b) =>
+    Date.parse(b.fixture.date) -
+    Date.parse(a.fixture.date)
+  ).slice(0,30);
+};
+
+const homeEventFixtures =
+  eventVenueHistory(
+    homeHistory, homeTeamId, "home"
+  );
+
+const awayEventFixtures =
+  eventVenueHistory(
+    awayHistory, awayTeamId, "away"
+  );
     const [homeProfile, awayProfile] =
       await Promise.all([
         buildTeamCornerCardProfile(
@@ -7849,17 +7891,17 @@ if (refereeAnalysis) {
 const [homePenaltyVar, awayPenaltyVar] =
   await Promise.all([
 
-    buildHistoricalPenaltyVar(
-      homeAnomalyFixtures,
-      homeTeamId
+  buildHistoricalPenaltyVar(
+  homeEventFixtures,
+  homeTeamId, 30
     ).catch(error => {
       console.warn("Penalty VAR casa:", error);
       return null;
     }),
 
     buildHistoricalPenaltyVar(
-      awayAnomalyFixtures,
-      awayTeamId
+  awayEventFixtures,
+  awayTeamId, 30
     ).catch(error => {
       console.warn("Penalty VAR ospite:", error);
       return null;
