@@ -385,6 +385,12 @@ function updatePredictionHistoryResults() {
 async function runHistoryResultsDiagnostic() {
   const history = loadPredictionHistory();
   const cache = new Map();
+  // V79 - SMART HISTORY BUDGET
+
+let historyRequests = 0;
+
+const maxHistoryRequests =
+  v6SearchMetrics ? 20 : 100;
   const updates = new Map();
   const d = {
     due: 0, found: 0, finished: 0, stats: 0,
@@ -400,6 +406,11 @@ async function runHistoryResultsDiagnostic() {
 
   function get(key, path, params) {
     if (!cache.has(key)) {
+      if (historyRequests >= maxHistoryRequests) {
+  throw new Error("Budget storico raggiunto");
+}
+
+historyRequests++;
       cache.set(key, (async () => {
         const query = Object.entries({ path, ...params })
           .map(([k, v]) => encodeURIComponent(k) + "=" +
@@ -432,6 +443,10 @@ async function runHistoryResultsDiagnostic() {
   };
 
   for (const item of history) {
+    if (
+  historyRequests >= maxHistoryRequests ||
+  v6SearchMetrics?.guardianStop
+) break;
     const kickoff = Date.parse(item.date || "");
     if (item.status !== "pending" ||
         !Number.isFinite(kickoff) ||
