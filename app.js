@@ -4838,61 +4838,94 @@ function parsePenaltyVarEvents(
 
   return result;
     }
+// V78 - PENALTY & VAR HISTORICAL PROFILE
+
 function buildPenaltyVarProfile(samples) {
+
   const valid = (samples || []).filter(
     s => s && Number.isInteger(s.penaltyScored)
   );
 
-  const total = valid.length;
+  const teamValid = valid.filter(
+    s => s.teamCoverage === true
+  );
 
-  const rate = condition => total
-    ? Math.round(
-        valid.filter(condition).length /
-        total * 1000
-      ) / 10
-    : null;
+  const rate = (list, condition) =>
+    list.length
+      ? Math.round(
+          list.filter(condition).length /
+          list.length * 1000
+        ) / 10
+      : null;
 
   return {
-    sampleSize: total,
 
-    penaltyRate: rate(s =>
+    sampleSize: valid.length,
+    teamSampleSize: teamValid.length,
+
+    penaltyRate: rate(valid, s =>
       s.penaltyScored + s.penaltyMissed > 0
     ),
 
-    penaltyScoredRate: rate(s =>
+    penaltyScoredRate: rate(valid, s =>
       s.penaltyScored > 0
     ),
 
-    penaltyMissedRate: rate(s =>
+    penaltyMissedRate: rate(valid, s =>
       s.penaltyMissed > 0
     ),
 
-    varRate: rate(s =>
+    varRate: rate(valid, s =>
       s.varEvents > 0
     ),
 
-    varPenaltyRate: rate(s =>
+    varPenaltyRate: rate(valid, s =>
       s.varPenaltyConfirmed > 0
     ),
 
-    varCancelledRate: rate(s =>
+    varCancelledRate: rate(valid, s =>
       s.varPenaltyCancelled > 0
     ),
 
-    sufficientData: total >= 8
+    penaltyForRate: rate(teamValid, s =>
+      s.penaltyFor > 0
+    ),
+
+    penaltyAgainstRate: rate(teamValid, s =>
+      s.penaltyAgainst > 0
+    ),
+
+    sufficientData: valid.length >= 8,
+
+    sufficientTeamData: teamValid.length >= 8
   };
 }
+
 let penaltyVarRequests = 0;
+
 const PENALTY_VAR_MAX_REQUESTS = 12;
 
-async function buildHistoricalPenaltyVar(fixtures) {
+async function buildHistoricalPenaltyVar(
+  fixtures, teamId = null
+) {
+
   const samples = [];
   const seen = new Set();
 
   const finished = (fixtures || [])
     .filter(g =>
+
       g?.fixture?.status?.short === "FT" &&
-      Date.parse(g?.fixture?.date) < Date.now()
+
+      Date.parse(g?.fixture?.date) < Date.now() &&
+
+      (teamId == null ||
+        [g.teams?.home?.id, g.teams?.away?.id]
+          .some(id =>
+            id != null &&
+            String(id) === String(teamId)
+          )
+      )
     )
     .sort((a, b) =>
       Date.parse(b.fixture.date) -
@@ -4901,26 +4934,71 @@ async function buildHistoricalPenaltyVar(fixtures) {
     .slice(0, 12);
 
   for (const game of finished) {
+
     const id = Number(game.fixture.id);
 
-    if (!Number.isSafeInteger(id) ||
-        id <= 0 || seen.has(id)) continue;
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      seen.has(id)
+    ) continue;
 
     seen.add(id);
 
     try {
-      const events = await fetchFixtureEvents(id);
-      const parsed = parsePenaltyVarEvents(events);
 
-      if (parsed) samples.push(parsed);
+      const events =
+        await fetchFixtureEvents(id);
+
+      const parsed =
+        parsePenaltyVarEvents(events, teamId);
+
+      if (parsed) {
+
+        if (teamId != null) {
+
+          const ids = [
+            game.teams?.home?.id,
+            game.teams?.away?.id
+          ].map(Number);
+
+          if (
+            ids.some(n =>
+              !Number.isSafeInteger(n) || n <= 0
+            ) ||
+
+            ids[0] === ids[1] ||
+
+            events.some(e =>
+              String(e?.type || "")
+                .trim().toLowerCase() === "goal" &&
+
+              ["penalty", "missed penalty"].includes(
+                String(e?.detail || "")
+                  .trim().toLowerCase()
+              ) &&
+
+              !ids.includes(Number(e?.team?.id))
+            )
+          ) {
+            parsed.teamCoverage = false;
+          }
+        }
+
+        samples.push(parsed);
+      }
 
     } catch (error) {
+
       console.warn("Storico eventi:", id);
     }
   }
 
-  return buildPenaltyVarProfile(samples);
-}
+  return {
+    ...buildPenaltyVarProfile(samples),
+    requestedSample: seen.size
+  };
+                      }
 // ==========================================
 // V6 CORNER & CARDS - DATI GIOCATORI
 // ==========================================
