@@ -97,96 +97,34 @@ async function v76WriteStorage(key, value) {
     tx.onabort = () => reject(tx.error);
   });
 }
+// V81.1 - INDEXEDDB HISTORY CONNECTION
+
 function loadPredictionHistory() {
-  try {
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
 
-    if (!raw) {
-      return [];
-    }
-
-    const parsed = JSON.parse(raw);
-
-    return Array.isArray(parsed)
-      ? parsed
-      : [];
-  } catch (error) {
-    console.warn(
-      "Errore lettura storico:",
-      error
-    );
-
-    return [];
-  }
+  return window.V81History.read();
 }
 
-function savePredictionHistory(history) {
+async function savePredictionHistory(history) {
+
   try {
-    if (!Array.isArray(history)) {
-      throw new Error("Storico non valido");
-    }
 
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-    const existing = raw === null ? [] : JSON.parse(raw);
-
-    if (!Array.isArray(existing)) {
-      throw new Error("Storico esistente non valido");
-    }
-
-    const merged = existing.slice();
-    const indexes = new Map();
-
-    merged.forEach((item, i) => {
-      if (item?.id) indexes.set(item.id, i);
-    });
-
-    for (const item of history) {
-      if (!item?.id) continue;
-
-      if (!indexes.has(item.id)) {
-        indexes.set(item.id, merged.length);
-        merged.push(item);
-        continue;
-      }
-
-      const i = indexes.get(item.id);
-      const old = merged[i];
-
-      if (old.status === "settled") continue;
-
-      if (old.status === "pending" &&
-          item.status === "settled" &&
-          Number.isInteger(item.result) &&
-          item.result >= 0 &&
-          Number.isFinite(Number(old.line)) &&
-          item.won === (item.result > Number(old.line))) {
-        merged[i] = {
-          ...old,
-          result: item.result,
-          won: item.won,
-          status: "settled",
-          settledAt: item.settledAt
-        };
-      }
-    }
-
-    localStorage.setItem(
-      HISTORY_STORAGE_KEY,
-      JSON.stringify(merged)
-    );
+    return await window.V81History.save(history);
 
   } catch (error) {
-    console.warn("Errore salvataggio storico:", error);
 
-    const info = document.getElementById("v6BackupInfo");
+    const info =
+      document.getElementById("v6BackupInfo");
+
     if (info) {
-      info.textContent = "ATTENZIONE: storico non salvato. " +
+
+      info.textContent =
+        "ATTENZIONE: storico non salvato. " +
         error.message;
     }
 
     throw error;
   }
-                         }
+}
 
 function getBestHistoryMarket(markets) {
   if (!Array.isArray(markets) || !markets.length) {
@@ -205,7 +143,7 @@ function getBestHistoryMarket(markets) {
         Number(a.percent)
     )[0] || null;
 }
-function recordPredictionHistory(match) {
+async function recordPredictionHistory(match) {
   const prediction = match?.cornerCardPrediction;
 
   if (!prediction) {
@@ -371,7 +309,7 @@ if (existingIndex === -1) {
     
 }
 
-savePredictionHistory(history);
+await savePredictionHistory(history);
 }
 let historyUpdateInFlight = null;
 
@@ -383,7 +321,9 @@ function updatePredictionHistoryResults() {
 }
 
 async function runHistoryResultsDiagnostic() {
-  const history = loadPredictionHistory();
+  await window.V81History.init();
+
+const history = loadPredictionHistory();
   const cache = new Map();
   // V79 - SMART HISTORY BUDGET
 
@@ -792,7 +732,7 @@ try {
         Object.assign(item, updates.get(item.id));
       }
     }
-    savePredictionHistory(latest);
+    await savePredictionHistory(latest);
   }
 
   const saved = loadPredictionHistory();
@@ -1055,6 +995,7 @@ searchBtn.addEventListener("click", async () => {
   showLoading();
 
   try {
+    await window.V81History.init();
     // V78 - PENALTY VAR GUARDIAN RESET
 
 penaltyVarRequests = 0;
@@ -2597,9 +2538,18 @@ if (v6SearchMetrics?.guardianStop) {
 
 matches = enrichedMatches;
 v86CaptureCornerReport(matches);
-matches.forEach((match) => {
-  recordPredictionHistory(match);
-});
+try {
+
+  for (const match of matches) {
+    await recordPredictionHistory(match);
+  }
+
+} catch (error) {
+
+  console.warn(
+    "Storico pre-match non salvato:", error
+  );
+}
 
 if (!v6SearchMetrics?.guardianStop) {
   try {
@@ -7385,7 +7335,13 @@ const validCornerHistory = [homeId, awayId].every(
 );
 
 if (updateHistory && validCornerHistory) {
-  backfillCornerHistoryFromFixture(game, parsed);
+  try {
+  await backfillCornerHistoryFromFixture(
+    game, parsed
+  );
+} catch (error) {
+  console.warn("Backfill non salvato:", error);
+  }
 }
       const isHome = homeId === id;
 
@@ -9293,9 +9249,18 @@ async function v76AutomaticStorageRecovery() {
       throw new Error("Migrazione non completata");
     }
 
-    const history = loadPredictionHistory();
+    await window.V81History.init();
 
-    savePredictionHistory(history);
+const history = loadPredictionHistory();
+
+const backupInfo =
+  document.getElementById("v6BackupInfo");
+
+if (backupInfo) {
+  backupInfo.textContent =
+    "Archivio IndexedDB: " +
+    history.length + " record";
+}
 
     info.style.color = "#22c55e";
 
