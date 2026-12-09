@@ -6403,7 +6403,21 @@ async function buildLeagueAnomalySamples(leagueId, season) {
   if (leagueAnomalySamplesCache.has(key)) {
     return leagueAnomalySamplesCache.get(key);
   }
+// V81.2 - PROGRESSIVE LEAGUE STATS
 
+const budgets = v6SearchMetrics
+  ? (v6SearchMetrics.leagueStatBudgets ||= new Map())
+  : new Map();
+
+if (!budgets.has(key)) {
+
+  budgets.set(key, {
+    used: 0,
+    max: 12
+  });
+}
+
+const leagueBudget = budgets.get(key);
   const request = (async () => {
 
     const fixtures = (await fetchLeagueAnomalyFixtures(
@@ -6443,7 +6457,9 @@ async function buildLeagueAnomalySamples(leagueId, season) {
 
       try {
 
-        const stats = await fetchFixtureStatistics(fixtureId);
+        const stats = await fetchFixtureStatistics(
+  fixtureId, leagueBudget
+);
 
         const h = stats.find(
           r => Number(r?.team?.id) === homeId
