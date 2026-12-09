@@ -376,11 +376,8 @@ historyRequests++;
 
 try {
 
-  const key = "V81_EVENT_VALIDATION";
-
-  const archive = JSON.parse(
-    localStorage.getItem(key) || "[]"
-  );
+  const archive =
+  await window.V813Events.read();
 
   if (!Array.isArray(archive)) {
     throw new Error("Archivio non valido");
@@ -566,18 +563,12 @@ try {
 
   if (changes.size) {
 
-    const latest = JSON.parse(
-      localStorage.getItem(key) || "[]"
-    );
-
-    if (!Array.isArray(latest)) {
-      throw new Error("Archivio non valido");
-    }
+  await window.V813Events.update(latest => {
 
     for (const item of latest) {
 
       if (
-        item.status === "pending" &&
+        item?.status === "pending" &&
         changes.has(item.id)
       ) {
 
@@ -587,9 +578,8 @@ try {
       }
     }
 
-    localStorage.setItem(
-      key, JSON.stringify(latest)
-    );
+    return latest;
+  });
   }
 
 } catch (error) {
@@ -3138,19 +3128,16 @@ const v80EventCard = x => {
   `;
 };
 
-const v80EventPanel = (title, kind) => {
+const v80EventPanel = async (title, kind) => {
 
   const result = v80Top(kind);
-// V81 - PROSPECTIVE EVENT VALIDATION
 
-try {
+  // V81.3 - EVENT STORAGE INDEXEDDB
 
-  const storageKey = "V81_EVENT_VALIDATION";
+  try {
 
-  const raw = localStorage.getItem(storageKey);
-
-  const archive =
-    raw === null ? [] : JSON.parse(raw);
+    const archive =
+      await window.V813Events.read();
 
   if (!Array.isArray(archive)) {
     throw new Error("Archivio eventi non valido");
@@ -3245,13 +3232,27 @@ try {
     changed = true;
   }
 
-  if (changed) {
+if (changed) {
 
-    localStorage.setItem(
-      storageKey,
-      JSON.stringify(archive)
+  await window.V813Events.update(current => {
+
+    const known = new Set(
+      current.map(x => x?.id)
     );
-  }
+
+    for (const item of archive) {
+
+      if (item?.id && !known.has(item.id)) {
+
+        current.push(item);
+
+        known.add(item.id);
+      }
+    }
+
+    return current;
+  });
+}
 
 } catch (error) {
 
@@ -3309,15 +3310,12 @@ try {
 };
 // V81.3 - ANTI-FALSE EVENTS DASHBOARD
 
-const v813EventsDashboard = () => {
+const v813EventsDashboard = async () => {
 
   try {
 
-    const archive = JSON.parse(
-      localStorage.getItem(
-        "V81_EVENT_VALIDATION"
-      ) || "[]"
-    );
+    const archive =
+      await window.V813Events.read();
 
     if (!Array.isArray(archive)) {
       throw new Error(
@@ -3496,11 +3494,11 @@ resultsContainer.innerHTML =
 
   anomalyScannerHTML +
 
-  v80EventPanel(
+  await v80EventPanel(
     "🟥 RED CARD EXPERT V80", "red"
   ) +
 
-  v80EventPanel(
+  await v80EventPanel(
     "⚽ PENALTY & VAR EXPERT V80", "events"
   ) +
 
@@ -3521,7 +3519,7 @@ resultsContainer.innerHTML =
     </small>
 
   </details>` +
-v813EventsDashboard() +
+await v813EventsDashboard() +
   renderCornerCardAiAgent(matches) +
 
   renderCornerCardModerateSlip(matches) +
