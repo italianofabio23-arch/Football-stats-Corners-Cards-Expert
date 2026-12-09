@@ -359,7 +359,11 @@ window.V814Backtest.load = async function () {
   await scan(
     "V76_PREVIOUS_SEASON:", addGames
   );
+// V81.4.1 - TEAM HISTORY RECOVERY
 
+await scan(
+  "V76_TEAM_HISTORY:", addGames
+);
   function getFixture(saved, key) {
 
     const id =
