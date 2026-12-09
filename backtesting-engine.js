@@ -465,3 +465,220 @@ window.V814Backtest.load = async function () {
   return [...fixtures.values()];
 
 };
+// V81.4 - BACKTESTING DASHBOARD
+
+(function () {
+
+  const engine = window.V814Backtest;
+
+  function pct(n) {
+
+    return Number.isFinite(n)
+      ? n.toFixed(1) + "%"
+      : "N/D";
+  }
+
+  function render(report, rows) {
+
+    const labels = [
+      ["redRate", "🟥 Espulsioni"],
+      ["penaltyRate", "⚽ Rigori battuti"],
+      ["varRate", "📺 Eventi VAR"],
+      ["varPenaltyRate", "⚽ Rigori confermati VAR"]
+    ];
+
+    const cards = labels.map(([key, label]) => {
+
+      const m = report.markets[key];
+
+      const coverage = rows.filter(x =>
+        [0,1].includes(x.outcomes?.[key])
+      ).length;
+
+      const lift = Number.isFinite(m.lift)
+        ? (m.lift > 0 ? "+" : "") +
+          m.lift.toFixed(1) + " pp"
+        : "N/D";
+
+      return `
+
+        <div class="market-box"
+          style="padding:12px;margin:10px 0;">
+
+          <strong>${label}</strong>
+
+          <p>
+            Copertura archivio:
+            ${coverage}/${report.fixtures}
+          </p>
+
+          <p>
+            Test con campione valido:
+            ${m.eligible}
+          </p>
+
+          <p>
+            Segnali: ${m.signals} |
+            Verificati: ${m.verified}
+          </p>
+
+          <p>
+            🟢 Positivi: ${m.hit} |
+            🔴 Negativi: ${m.miss} |
+            Sconosciuti: ${m.unknown}
+          </p>
+
+          <p>
+            Frequenza positiva:
+            <b>${pct(m.rate)}</b>
+          </p>
+
+          <p>
+            Riferimento storico:
+            ${pct(m.baseline)} |
+            Differenza: ${lift}
+          </p>
+
+          <small>
+            ${m.verified < 30
+              ? "Campione di test insufficiente"
+              : "Risultato esplorativo da validare"}
+          </small>
+
+        </div>
+      `;
+
+    }).join("");
+
+    return `
+
+      <p>
+        Partite archiviate: ${report.fixtures} |
+        Campionati: ${report.leagues}
+      </p>
+
+      <p>
+        Partite nel periodo di test:
+        ${report.testMatches}
+      </p>
+
+      ${cards}
+
+      <small>
+        Simulazione cronologica
+        su archivio locale.
+        Frequenze API e riferimento storico,
+        non rendimento economico
+        o probabilita calibrate.
+        Copertura incompleta e selezione
+        dei dati possono alterare i risultati.
+      </small>
+    `;
+  }
+
+  function mount() {
+
+    const anchor =
+      document.getElementById("v6BackupInfo");
+
+    if (
+      !anchor ||
+      document.getElementById("v814BacktestPanel")
+    ) return;
+
+    const panel =
+      document.createElement("article");
+
+    panel.id = "v814BacktestPanel";
+
+    panel.className = "match-card";
+
+    panel.style.margin = "12px 0";
+
+    panel.innerHTML = `
+
+      <h2 style="color:#38bdf8;">
+        📊 BACKTESTING EXPERT V81.4
+      </h2>
+
+      <button type="button"
+        id="v814BacktestBtn"
+        style="
+          padding:12px;
+          background:#1d4ed8;
+          color:white;
+          border-radius:8px;
+        ">
+
+        ESEGUI BACKTESTING (0 API)
+
+      </button>
+
+      <div id="v814BacktestOutput"
+        aria-live="polite">
+
+        Premi il pulsante per
+        analizzare lo storico locale.
+
+      </div>
+    `;
+
+    anchor.parentElement.after(panel);
+
+    const btn =
+      document.getElementById("v814BacktestBtn");
+
+    const out =
+      document.getElementById("v814BacktestOutput");
+
+    btn.addEventListener("click", async () => {
+
+      if (
+        document.getElementById("searchBtn")?.disabled
+      ) {
+
+        out.textContent =
+          "Attendi la fine della scansione.";
+
+        return;
+      }
+
+      btn.disabled = true;
+
+      out.textContent =
+        "Analisi storico locale in corso...";
+
+      try {
+
+        const rows = await engine.load();
+
+        const report = engine.run(rows);
+
+        out.innerHTML = render(report, rows);
+
+      } catch (error) {
+
+        out.textContent =
+          "Errore backtesting: " + error.message;
+
+      } finally {
+
+        btn.disabled = false;
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+
+    document.addEventListener(
+      "DOMContentLoaded",
+      mount,
+      {once:true}
+    );
+
+  } else {
+
+    mount();
+  }
+
+})();
