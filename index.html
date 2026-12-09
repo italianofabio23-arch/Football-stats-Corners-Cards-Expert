@@ -222,14 +222,10 @@
   const key = "corner_cards_prediction_history_v1";
   const info = document.getElementById("v6BackupInfo");
 
-  function read() {
-    const raw = localStorage.getItem(key);
-    const rows = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(rows)) {
-      throw new Error("Formato storico non valido");
-    }
-    return rows;
-  }
+function read() {
+
+  return window.V81History.read();
+}
 
   function show() {
     const rows = read();
@@ -245,9 +241,11 @@
   }
 
   document.getElementById("v6BackupExport")
-    .addEventListener("click", function () {
+    .addEventListener("click", async function () {
       try {
-        const rows = show();
+      await window.V81History.init();
+
+const rows = show();
         if (!rows.length) {
           info.textContent = "Nessuno storico da esportare.";
           return;
@@ -273,11 +271,8 @@
       }
     });
 
-  try {
-    show();
-  } catch (e) {
-    info.textContent = "Errore lettura: " + e.message;
-  }
+  info.textContent =
+  "Archivio in inizializzazione...";
 })();
 </script>
                   <div style="margin:12px 0;">
@@ -401,15 +396,18 @@
         throw new Error("Analisi in corso. Riprova dopo.");
       }
 
-      const current = JSON.parse(
-        localStorage.getItem(key) || "[]"
-      );
+      await window.V81History.init();
 
-      const merged = mergeV6History(current, incoming);
+let merged;
 
-      localStorage.setItem(
-        key, JSON.stringify(merged.rows)
-      );
+await window.V81History.update(current => {
+
+  merged = mergeV6History(
+    current, incoming
+  );
+
+  return merged.rows;
+});
 
       info.textContent =
         "Importazione completata" +
@@ -445,6 +443,7 @@
 
   </div>
 
-  <script src="app.js?v=80.2"></script>
+  <script src="history-db.js?v=81.1"></script>
+<script src="app.js?v=81.1"></script>
 </body>
           </html>
