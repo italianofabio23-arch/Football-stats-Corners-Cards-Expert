@@ -245,3 +245,223 @@
   };
 
 })();
+// V81.4 - READ ONLY HISTORICAL DATA
+
+window.V814Backtest.load = async function () {
+
+  const db = await openV76Database();
+
+  const fixtures = new Map();
+
+  function scan(prefix, visit) {
+
+    return new Promise((resolve, reject) => {
+
+      const tx = db.transaction(
+        "cache", "readonly"
+      );
+
+      const range = IDBKeyRange.bound(
+        prefix, prefix + "\uffff"
+      );
+
+      const req = tx.objectStore("cache")
+        .openCursor(range);
+
+      let failure;
+
+      tx.oncomplete = () => resolve();
+
+      tx.onerror = tx.onabort = () =>
+        reject(
+          failure ||
+          tx.error ||
+          new Error("Lettura storico fallita")
+        );
+
+      req.onsuccess = () => {
+
+        const c = req.result;
+
+        if (!c) return;
+
+        try {
+
+          visit(c.value, String(c.key));
+
+          c.continue();
+
+        } catch (error) {
+
+          failure = error;
+
+          tx.abort();
+        }
+      };
+    });
+  }
+
+  function addGames(saved) {
+
+    if (!Array.isArray(saved?.fixtures)) {
+      return;
+    }
+
+    for (const g of saved.fixtures) {
+
+      const fixtureId =
+        Number(g?.fixture?.id);
+
+      const leagueId =
+        Number(g?.league?.id);
+
+      const homeId =
+        Number(g?.teams?.home?.id);
+
+      const awayId =
+        Number(g?.teams?.away?.id);
+
+      const kickoff =
+        Date.parse(g?.fixture?.date);
+
+      if (
+        g?.fixture?.status?.short !== "FT" ||
+
+        ![fixtureId, leagueId, homeId, awayId]
+          .every(n =>
+            Number.isSafeInteger(n) && n > 0
+          ) ||
+
+        homeId === awayId ||
+        !Number.isFinite(kickoff) ||
+        kickoff + 10800000 > Date.now() ||
+        fixtures.has(fixtureId)
+      ) continue;
+
+      fixtures.set(fixtureId, {
+
+        fixtureId,
+        leagueId,
+        homeId,
+        awayId,
+        kickoff,
+
+        outcomes: {}
+
+      });
+    }
+  }
+
+  await scan(
+    "V79_LEAGUE_HISTORY:", addGames
+  );
+
+  await scan(
+    "V76_PREVIOUS_SEASON:", addGames
+  );
+
+  function getFixture(saved, key) {
+
+    const id =
+      Number(key.split(":").pop());
+
+    const row = fixtures.get(id);
+
+    if (
+      !row ||
+      !Number.isFinite(saved?.savedAt) ||
+      saved.savedAt < row.kickoff + 10800000
+    ) {
+      return null;
+    }
+
+    return row;
+  }
+
+  await scan(
+    "V76_FIXTURE_STATS:", (saved, key) => {
+
+    const row = getFixture(saved, key);
+
+    if (
+      !row ||
+      !Array.isArray(saved.rows)
+    ) return;
+
+    const values = [
+      row.homeId,
+      row.awayId
+    ].map(id => {
+
+      const team = saved.rows.find(
+        x => Number(x?.team?.id) === id
+      );
+
+      const value = team?.statistics?.find(
+        x => x.type === "Red Cards"
+      )?.value;
+
+      if (
+        value == null ||
+        !["number","string"].includes(typeof value) ||
+        String(value).trim() === ""
+      ) return NaN;
+
+      return Number(value);
+    });
+
+    if (values.every(n =>
+      Number.isInteger(n) && n >= 0
+    )) {
+
+      row.outcomes.redRate = Number(
+        values.some(n => n > 0)
+      );
+    }
+  });
+
+  await scan(
+    "V78_FIXTURE_EVENTS:", (saved, key) => {
+
+    const row = getFixture(saved, key);
+
+    const events = saved?.events;
+
+    if (
+      !row ||
+      !Array.isArray(events) ||
+      !events.length ||
+
+      !events.every(e =>
+        e &&
+        typeof e.type === "string" &&
+        typeof e.detail === "string" &&
+        e.time &&
+        typeof e.time === "object"
+      )
+
+    ) return;
+
+    const parsed =
+      parsePenaltyVarEvents(events);
+
+    if (!parsed) return;
+
+    row.outcomes.penaltyRate = Number(
+      parsed.penaltyScored +
+      parsed.penaltyMissed > 0
+    );
+
+    row.outcomes.varRate = Number(
+      parsed.varEvents > 0
+    );
+
+    row.outcomes.varPenaltyRate = Number(
+      parsed.varPenaltyConfirmed > 0
+    );
+
+  });
+
+  return [...fixtures.values()];
+
+};
