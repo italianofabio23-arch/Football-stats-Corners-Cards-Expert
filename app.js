@@ -7301,7 +7301,21 @@ async function buildTeamCornerCardProfile(
   const matches = Array.isArray(fixtures)
     ? fixtures
     : [];
+// V81.2 - TEAM STATS BUDGET
 
+const teamBudgets = v6SearchMetrics
+  ? (v6SearchMetrics.teamStatBudgets ||= new Map())
+  : new Map();
+
+if (!teamBudgets.has(id)) {
+
+  teamBudgets.set(id, {
+    used: 0,
+    max: 12
+  });
+}
+
+const teamBudget = teamBudgets.get(id);
   const samples = [];
 
   for (const game of matches) {
@@ -7318,7 +7332,9 @@ async function buildTeamCornerCardProfile(
 
     try {
       const statistics =
-        await fetchFixtureStatistics(fixtureId);
+        await fetchFixtureStatistics(
+  fixtureId, teamBudget
+);
 
       if (
         !Array.isArray(statistics) ||
