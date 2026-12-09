@@ -7184,7 +7184,7 @@ function averageValues(values) {
 // Usa partite già concluse per alimentare Anti-False
 // ======================================================
 
-function backfillCornerHistoryFromFixture(game, parsed) {
+async function backfillCornerHistoryFromFixture(game, parsed) {
   const fixtureId = Number(game?.fixture?.id);
   const totalCorners = Number(parsed?.total?.corners);
 
@@ -7269,7 +7269,7 @@ changed = true;
       
 
   if (changed) {
-    savePredictionHistory(history);
+    await savePredictionHistory(history);
   }
       }
 async function buildTeamCornerCardProfile(
