@@ -3307,7 +3307,191 @@ try {
 
   `;
 };
+// V81.3 - ANTI-FALSE EVENTS DASHBOARD
 
+const v813EventsDashboard = () => {
+
+  try {
+
+    const archive = JSON.parse(
+      localStorage.getItem(
+        "V81_EVENT_VALIDATION"
+      ) || "[]"
+    );
+
+    if (!Array.isArray(archive)) {
+      throw new Error(
+        "Archivio eventi non valido"
+      );
+    }
+
+    const markets = [
+      ["redRate", "🟥 Espulsioni"],
+      ["penaltyRate", "⚽ Rigori battuti"],
+      ["varRate", "📺 Eventi VAR registrati"],
+      ["varPenaltyRate", "⚽ Rigori confermati VAR"]
+    ];
+
+    const unique = new Map();
+
+    for (const x of archive) {
+
+      const created = Date.parse(x?.createdAt);
+      const kickoff = Date.parse(x?.date);
+
+      if (
+        x?.model !== "V81" ||
+        !Number.isSafeInteger(x.fixtureId) ||
+        x.fixtureId <= 0 ||
+        !markets.some(([key]) => key === x.market) ||
+        !Number.isFinite(created) ||
+        !Number.isFinite(kickoff) ||
+        created >= kickoff
+      ) continue;
+
+      const id =
+        x.fixtureId + ":" + x.market;
+
+      if (!unique.has(id)) {
+        unique.set(id, x);
+      }
+    }
+
+    const rows = [...unique.values()];
+
+    const cards = markets.map(([key, label]) => {
+
+      const data = rows.filter(
+        x => x.market === key
+      );
+
+      const verified = data.filter(x =>
+
+        x.status === "settled" &&
+        [0,1].includes(x.result) &&
+        Date.parse(x.settledAt) >=
+          Date.parse(x.date) + 10800000 &&
+        x.resultSource === (
+          key === "redRate"
+            ? "statistics"
+            : "recorded-events"
+        )
+      );
+
+      const n = verified.length;
+
+      const positive = verified.filter(
+        x => x.result === 1
+      ).length;
+
+      const negative = n - positive;
+
+      const waiting = data.filter(
+        x => x.status === "pending"
+      ).length;
+
+      const excluded =
+        data.length - n - waiting;
+
+      const pct = n
+        ? (positive / n * 100).toFixed(1)
+        : null;
+
+      return `
+
+        <div class="market-box"
+          style="margin:12px 0;padding:12px;">
+
+          <strong>${label}</strong>
+
+          <div style="
+            font-size:26px;
+            font-weight:bold;
+          ">
+            ${pct === null ? "N/D" : pct + "%"}
+          </div>
+
+          <small>
+            Frequenza esiti positivi (API)
+          </small>
+
+          <div style="
+            height:8px;
+            background:#334155;
+            border-radius:8px;
+            overflow:hidden;
+            margin:10px 0;
+          ">
+
+            <div style="
+              height:100%;
+              background:#38bdf8;
+              width:${pct || 0}%;
+            "></div>
+
+          </div>
+
+          <p>
+            🟢 Positivi: ${positive} |
+            🔴 Negativi: ${negative}
+          </p>
+
+          <p>
+            ⏳ In attesa: ${waiting} |
+            Verificati: ${n}
+          </p>
+
+          <small>
+            Esclusi: ${excluded} |
+            ${n < 30
+              ? "Campione insufficiente per valutare l'affidabilita"
+              : "Da validare con confronto indipendente"}
+          </small>
+
+        </div>
+      `;
+
+    }).join("");
+
+    return `
+
+      <article class="match-card">
+
+        <h2 style="color:#38bdf8;">
+          🛡️ ANTI-FALSE EVENTS V81.3
+        </h2>
+
+        <p>
+          Segnali pre-match: ${rows.length} |
+          Partite distinte:
+          ${new Set(
+            rows.map(x => x.fixtureId)
+          ).size}
+        </p>
+
+        ${cards}
+
+        <small>
+          Esiti secondo i dati API.
+          Un evento non registrato
+          non prova che non sia avvenuto.
+          Frequenze osservate,
+          non probabilita validate
+          ne indicazioni di giocata.
+        </small>
+
+      </article>
+    `;
+
+  } catch (error) {
+
+    console.warn(
+      "Dashboard eventi:", error
+    );
+
+    return '<article class="match-card">Archivio eventi non leggibile. Nessun dato cancellato.</article>';
+  }
+};
 resultsContainer.innerHTML =
 
   anomalyScannerHTML +
@@ -3337,7 +3521,7 @@ resultsContainer.innerHTML =
     </small>
 
   </details>` +
-
+v813EventsDashboard() +
   renderCornerCardAiAgent(matches) +
 
   renderCornerCardModerateSlip(matches) +
