@@ -579,7 +579,7 @@ window.V814Backtest.load = async function () {
   function mount() {
 
     const anchor =
-      document.getElementById("v6BackupInfo");
+      document.getElementById("searchBtn");
 
     if (
       !anchor ||
@@ -623,7 +623,7 @@ window.V814Backtest.load = async function () {
       </div>
     `;
 
-    anchor.parentElement.after(panel);
+  anchor.before(panel);
 
     const btn =
       document.getElementById("v814BacktestBtn");
