@@ -490,7 +490,31 @@ if (target) {
       )
 
     ) return;
+// V82.2 - RED CARD EVENT CROSSCHECK
 
+if (
+  row.leagueId === 135 &&
+  ![0, 1].includes(row.outcomes?.redRate)
+) {
+
+  const hasRed = events.some(e =>
+    e.type.trim().toLowerCase() === "card" &&
+
+    ["red card", "second yellow card", "second yellow"]
+      .includes(e.detail.trim().toLowerCase()) &&
+
+    [row.homeId, row.awayId]
+      .includes(Number(e.team?.id))
+  );
+
+  const reason = row.redDiagnostic ||
+    "Statistiche non archiviate";
+
+  row.redDiagnostic = reason +
+    (hasRed
+      ? " | Rosso negli eventi"
+      : " | Nessun rosso identificato negli eventi");
+}
     const parsed =
       parsePenaltyVarEvents(events);
 
