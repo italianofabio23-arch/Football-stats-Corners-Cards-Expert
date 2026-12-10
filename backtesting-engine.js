@@ -386,7 +386,52 @@ await scan(
     "V76_FIXTURE_STATS:", (saved, key) => {
 
     const row = getFixture(saved, key);
+// V82.1 - RED DATA DIAGNOSTIC
 
+const target = fixtures.get(
+  Number(key.split(":").pop())
+);
+
+if (target) {
+
+  if (!row) {
+
+    target.redDiagnostic =
+      "Salvataggio non valido o anticipato";
+
+  } else if (!Array.isArray(saved.rows)) {
+
+    target.redDiagnostic =
+      "Formato statistiche non valido";
+
+  } else {
+
+    const teams = [row.homeId, row.awayId]
+      .map(id => saved.rows.find(
+        x => Number(x?.team?.id) === id
+      ));
+
+    const cards = teams.map(t =>
+      Array.isArray(t?.statistics)
+        ? t.statistics.find(
+            s => s?.type === "Red Cards"
+          )
+        : undefined
+    );
+
+    target.redDiagnostic =
+      teams.some(t => !t)
+        ? "Squadra mancante"
+        : cards.some(c => !c)
+          ? "Campo Red Cards assente"
+          : cards.some(c =>
+              c.value == null ||
+              String(c.value).trim() === ""
+            )
+            ? "Campo Red Cards nullo o vuoto"
+            : "Valore Red Cards non valido";
+  }
+}
     if (
       !row ||
       !Array.isArray(saved.rows)
