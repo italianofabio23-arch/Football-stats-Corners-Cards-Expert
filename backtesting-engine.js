@@ -759,7 +759,31 @@ diagnostic.textContent = [
 ].join("\n");
 
 out.prepend(diagnostic);
+// V82.1 - RED COVERAGE REPORT
 
+const redDiag = new Map();
+
+for (const row of rows.filter(
+  r => r.leagueId === 135
+)) {
+
+  const reason =
+    [0, 1].includes(row.outcomes?.redRate)
+      ? "Validi"
+      : row.redDiagnostic ||
+        "Statistiche non archiviate";
+
+  redDiag.set(
+    reason,
+    (redDiag.get(reason) || 0) + 1
+  );
+}
+
+diagnostic.textContent +=
+  "\n\nSERIE A - DIAGNOSTICA ROSSI V82.1\n" +
+  [...redDiag].map(
+    ([reason, n]) => reason + ": " + n
+  ).join("\n");
       } catch (error) {
 
         out.textContent =
