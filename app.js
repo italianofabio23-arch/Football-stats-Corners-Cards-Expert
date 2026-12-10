@@ -9851,18 +9851,17 @@ v816Btn.onclick = async () => {
     const attempts =
       await v76ReadStorage(key) || {};
 
-    const missing = rows
-      .filter(row =>
-        !covered(row) &&
-        Date.now() -
-          (attempts[row.fixtureId] || 0) >= 86400000
-      )
-      .sort((a, b) =>
-        (priority.get(b.leagueId) || 0) -
-        (priority.get(a.leagueId) || 0) ||
-        a.kickoff - b.kickoff
-      )
-      .slice(0, 30);
+    // V82.0 - SERIE A DISCIPLINARY RECOVERY
+
+const missing = rows
+  .filter(row =>
+    row.leagueId === 135 &&
+    !covered(row) &&
+    Date.now() -
+      (attempts[row.fixtureId] || 0) >= 86400000
+  )
+  .sort((a, b) => b.kickoff - a.kickoff)
+  .slice(0, 30);
 
     const budget = { used: 0, max: 30 };
 
