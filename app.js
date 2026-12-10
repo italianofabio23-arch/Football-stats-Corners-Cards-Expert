@@ -9925,3 +9925,114 @@ v816Btn.onclick = async () => {
     renderV79ApiInfo();
   }
 };
+// V81.9 - TARGETED LEAGUE HISTORY
+
+const v819Btn = document.createElement("button");
+
+v819Btn.type = "button";
+v819Btn.className = "scan-button";
+
+v819Btn.textContent =
+  "📚 RECUPERA CALENDARIO SERIE A";
+
+v819Btn.style.cssText =
+  "width:100%;padding:14px;" +
+  "background:#1d4ed8;color:white;" +
+  "border:0;border-radius:10px;" +
+  "font-weight:bold;margin:12px 0;";
+
+const v819Out = document.createElement("pre");
+
+v819Out.style.cssText =
+  "white-space:pre-wrap;color:#38bdf8;";
+
+searchBtn.before(v819Btn, v819Out);
+
+v819Btn.onclick = async () => {
+
+  if (searchBtn.disabled || v6SearchMetrics) return;
+
+  const buttons = [
+    searchBtn, v815Btn, v816Btn, v819Btn
+  ];
+
+  const states = buttons.map(b => b.disabled);
+
+  buttons.forEach(b => b.disabled = true);
+
+  const metrics = {
+    requests: 0,
+    startedAt: performance.now()
+  };
+
+  v6SearchMetrics = metrics;
+
+  try {
+
+    const before =
+      (await window.V814Backtest.load())
+        .filter(r => r.leagueId === 135).length;
+
+    const lines = [
+      "SERIE A - SMART HISTORY V81.9",
+      "Archivio iniziale: " + before
+    ];
+
+    for (const season of [2025, 2026]) {
+
+      const usage = readV79Usage();
+
+      if (
+        metrics.guardianStop ||
+        metrics.requests >= 2 ||
+        usage.calls >= V76_API_DAILY_LIMIT - 40 ||
+        Number(usage.blockedUntil || 0) > Date.now()
+      ) {
+        lines.push("Recupero sospeso: API Guardian");
+        break;
+      }
+
+      v819Out.textContent =
+        "Recupero Serie A " + season + "...";
+
+      const games =
+        await fetchLeagueAnomalyFixtures(135, season);
+
+      lines.push(
+        "Stagione " + season + ": " +
+        games.length +
+        (games.length
+          ? " partite concluse"
+          : " - dati non disponibili")
+      );
+    }
+
+    const after =
+      (await window.V814Backtest.load())
+        .filter(r => r.leagueId === 135).length;
+
+    lines.push(
+      "Archivio finale: " + after,
+      "Nuove partite: " + (after - before),
+      "Richieste backend: " + metrics.requests,
+      "Eventi e statistiche da recuperare separatamente."
+    );
+
+    v819Out.textContent = lines.join("\n");
+
+  } catch (error) {
+
+    v819Out.textContent =
+      "V81.9: " + error.message;
+
+  } finally {
+
+    v6SearchMetrics = null;
+
+    buttons.forEach((b, i) =>
+      b.disabled = states[i]
+    );
+
+    renderV79ApiInfo();
+  }
+};
