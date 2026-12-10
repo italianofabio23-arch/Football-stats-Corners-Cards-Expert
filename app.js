@@ -9850,12 +9850,16 @@ v816Btn.onclick = async () => {
     const attempts =
       await v76ReadStorage(key) || {};
 
-    // V82.0 - SERIE A DISCIPLINARY RECOVERY
+    // V82.3 - SKIP ALREADY ARCHIVED RED STATS
 
 const missing = rows
   .filter(row =>
     row.leagueId === 135 &&
     !covered(row) &&
+    (!row.redDiagnostic ||
+      row.redDiagnostic.startsWith(
+        "Statistiche non archiviate"
+      )) &&
     Date.now() -
       (attempts[row.fixtureId] || 0) >= 86400000
   )
