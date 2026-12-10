@@ -8449,9 +8449,10 @@ const [redHome, redAway] = await Promise.all([
   v81RedProfile(awayEventFixtures, awayTeamId)
 ]);
 
-const redCardCandidate = [redHome, redAway].some(
-  p => p.sufficientData && p.redRate >= 30
-);
+// V81.8 - RED CARD INDEPENDENT ANALYSIS
+const redCardCandidate =
+  redHome.sufficientData === true &&
+  redAway.sufficientData === true;
 let redCardLeague = null;
 if (realAnomalies.length > 0 || redCardCandidate) {
 
