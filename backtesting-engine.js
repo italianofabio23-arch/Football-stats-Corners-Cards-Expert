@@ -660,6 +660,106 @@ await scan(
 
         out.innerHTML = render(report, rows);
 
+// V81.7 - SMART COVERAGE DIAGNOSTIC
+
+const groups = new Map();
+
+for (const row of rows) {
+
+  if (!groups.has(row.leagueId)) {
+    groups.set(row.leagueId, []);
+  }
+
+  groups.get(row.leagueId).push(row);
+}
+
+const coverage = [];
+
+for (const [id, list] of groups) {
+
+  list.sort((a, b) => a.kickoff - b.kickoff);
+
+  const split = Math.floor(list.length * 0.7);
+
+  let potential = 0;
+
+  if (split > 0 && split < list.length) {
+
+    const cutoff = list[split].kickoff;
+
+    for (const target of list) {
+
+      if (target.kickoff < cutoff) continue;
+
+      const past = list.filter(x =>
+        x.kickoff <= target.kickoff - 86400000
+      ).reverse();
+
+      const home = past.filter(x =>
+        x.homeId === target.homeId
+      ).slice(0, 30);
+
+      const away = past.filter(x =>
+        x.awayId === target.awayId
+      ).slice(0, 30);
+
+      const baseline = past.filter(x =>
+        ![target.homeId, target.awayId]
+          .includes(x.homeId) &&
+        ![target.homeId, target.awayId]
+          .includes(x.awayId)
+      ).slice(0, 40);
+
+      if (
+        home.length >= 8 &&
+        away.length >= 8 &&
+        baseline.length >= 25
+      ) potential++;
+    }
+  }
+
+  coverage.push({
+    id,
+    total: list.length,
+    potential,
+    red: list.filter(x =>
+      [0, 1].includes(x.outcomes?.redRate)
+    ).length,
+    events: list.filter(x =>
+      [0, 1].includes(x.outcomes?.penaltyRate)
+    ).length
+  });
+}
+
+coverage.sort((a, b) =>
+  b.potential - a.potential ||
+  b.total - a.total
+);
+
+const diagnostic = document.createElement("pre");
+
+diagnostic.style.cssText =
+  "white-space:pre-wrap;color:#38bdf8;" +
+  "padding:12px;font-size:13px;";
+
+diagnostic.textContent = [
+  "SMART COVERAGE V81.7",
+  "Richieste API: 0",
+  "Test potenziali: " +
+    coverage.reduce((s, x) => s + x.potential, 0),
+  "",
+  ...coverage.slice(0, 10).map(x =>
+    "Campionato ID: " + x.id +
+    "\nPartite: " + x.total +
+    " | Rossi: " + x.red +
+    " | Eventi: " + x.events +
+    "\nTest potenziali: " + x.potential +
+    "\n"
+  )
+].join("\n");
+
+out.prepend(diagnostic);
+
       } catch (error) {
 
         out.textContent =
