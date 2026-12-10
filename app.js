@@ -9790,3 +9790,137 @@ v815Btn.onclick = async () => {
     renderV79ApiInfo();
   }
 };
+// V81.6 - SMART RED CARD RECOVERY
+
+const v816Btn = document.createElement("button");
+
+v816Btn.type = "button";
+
+v816Btn.textContent =
+  "🟥 RECUPERA STORICO ESPULSIONI";
+
+v816Btn.style.cssText =
+  "width:100%;padding:14px;" +
+  "background:#b91c1c;color:white;" +
+  "border:0;border-radius:10px;" +
+  "font-weight:bold;margin:12px 0;";
+
+const v816Out = document.createElement("pre");
+
+v816Out.style.cssText =
+  "white-space:pre-wrap;color:#38bdf8;";
+
+v815Out.after(v816Btn, v816Out);
+
+v816Btn.onclick = async () => {
+
+  if (searchBtn.disabled || v6SearchMetrics) return;
+
+  v816Btn.disabled = true;
+  v815Btn.disabled = true;
+  searchBtn.disabled = true;
+
+  const metrics = {
+    requests: 0,
+    startedAt: performance.now()
+  };
+
+  v6SearchMetrics = metrics;
+
+  try {
+
+    const rows = await window.V814Backtest.load();
+
+    const covered = row =>
+      [0, 1].includes(row.outcomes?.redRate);
+
+    const before = rows.filter(covered).length;
+
+    const priority = new Map();
+
+    for (const row of rows.filter(covered)) {
+      priority.set(
+        row.leagueId,
+        (priority.get(row.leagueId) || 0) + 1
+      );
+    }
+
+    const key = "V816_RED_ATTEMPTS";
+
+    const attempts =
+      await v76ReadStorage(key) || {};
+
+    const missing = rows
+      .filter(row =>
+        !covered(row) &&
+        Date.now() -
+          (attempts[row.fixtureId] || 0) >= 86400000
+      )
+      .sort((a, b) =>
+        (priority.get(b.leagueId) || 0) -
+        (priority.get(a.leagueId) || 0) ||
+        a.kickoff - b.kickoff
+      )
+      .slice(0, 30);
+
+    const budget = { used: 0, max: 30 };
+
+    let checked = 0;
+
+    for (const row of missing) {
+
+      const usage = readV79Usage();
+
+      if (
+        metrics.requests >= 30 ||
+        metrics.guardianStop ||
+        usage.calls >= V76_API_DAILY_LIMIT - 40 ||
+        Number(usage.blockedUntil || 0) > Date.now()
+      ) break;
+
+      v816Out.textContent =
+        "V81.6 - Recupero " +
+        (checked + 1) + "/" + missing.length;
+
+      await fetchFixtureStatistics(
+        row.fixtureId, budget
+      );
+
+      checked++;
+
+      attempts[row.fixtureId] = Date.now();
+
+      await v76WriteStorage(key, attempts);
+    }
+
+    const updated =
+      await window.V814Backtest.load();
+
+    const after = updated.filter(covered).length;
+
+    v816Out.textContent = [
+      "SMART RED CARD RECOVERY V81.6",
+      "Partite archiviate: " + updated.length,
+      "Copertura iniziale: " + before,
+      "Copertura aggiornata: " + after,
+      "Nuovi dati validi: " + (after - before),
+      "Partite controllate: " + checked,
+      "Richieste backend: " + metrics.requests
+    ].join("\n");
+
+  } catch (error) {
+
+    v816Out.textContent =
+      "V81.6 ERRORE: " + error.message;
+
+  } finally {
+
+    v6SearchMetrics = null;
+
+    v816Btn.disabled = false;
+    v815Btn.disabled = false;
+    searchBtn.disabled = false;
+
+    renderV79ApiInfo();
+  }
+};
