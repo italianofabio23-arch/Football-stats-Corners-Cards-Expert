@@ -9653,3 +9653,140 @@ v86CornerExportBtn.onclick = () => {
     payload.matches.length
   );
 };
+// V81.5 - SMART EVENTS RECOVERY
+
+const v815Btn = document.createElement("button");
+
+v815Btn.type = "button";
+v815Btn.className = "scan-button";
+
+v815Btn.textContent =
+  "🔄 RECUPERA EVENTI STORICI";
+
+v815Btn.style.cssText =
+  "width:100%;padding:14px;" +
+  "background:#0e7490;color:white;" +
+  "border:0;border-radius:10px;" +
+  "font-weight:bold;margin:12px 0;";
+
+const v815Out = document.createElement("pre");
+
+v815Out.style.cssText =
+  "white-space:pre-wrap;color:#38bdf8;";
+
+searchBtn.before(v815Btn, v815Out);
+
+v815Btn.onclick = async () => {
+
+  if (searchBtn.disabled || v6SearchMetrics) return;
+
+  v815Btn.disabled = true;
+  searchBtn.disabled = true;
+
+  const oldBudget = penaltyVarRequests;
+
+  penaltyVarRequests = 0;
+
+  const metrics = {
+    requests: 0,
+    startedAt: performance.now()
+  };
+
+  v6SearchMetrics = metrics;
+
+  try {
+
+    const rows = await window.V814Backtest.load();
+
+    const covered = row =>
+      ["penaltyRate", "varRate", "varPenaltyRate"]
+        .every(k =>
+          [0, 1].includes(row.outcomes?.[k])
+        );
+
+    const before = rows.filter(covered).length;
+
+    const priority = new Map();
+
+    for (const row of rows.filter(covered)) {
+      priority.set(
+        row.leagueId,
+        (priority.get(row.leagueId) || 0) + 1
+      );
+    }
+
+    const key = "V815_EVENT_ATTEMPTS";
+
+    const attempts =
+      await v76ReadStorage(key) || {};
+
+    const missing = rows
+      .filter(row =>
+        !covered(row) &&
+        Date.now() -
+          (attempts[row.fixtureId] || 0) >= 86400000
+      )
+      .sort((a, b) =>
+        (priority.get(b.leagueId) || 0) -
+        (priority.get(a.leagueId) || 0) ||
+        b.kickoff - a.kickoff
+      )
+      .slice(0, 30);
+
+    let checked = 0;
+
+    for (const row of missing) {
+
+      const usage = readV79Usage();
+
+      if (
+        metrics.requests >= 30 ||
+        metrics.guardianStop ||
+        usage.calls >= V76_API_DAILY_LIMIT ||
+        Number(usage.blockedUntil || 0) > Date.now()
+      ) break;
+
+      v815Out.textContent =
+        "V81.5 - Recupero " +
+        (checked + 1) + "/" + missing.length;
+
+      await fetchFixtureEvents(row.fixtureId);
+
+      checked++;
+
+      attempts[row.fixtureId] = Date.now();
+
+      await v76WriteStorage(key, attempts);
+    }
+
+    const updated =
+      await window.V814Backtest.load();
+
+    const after = updated.filter(covered).length;
+
+    v815Out.textContent = [
+      "SMART EVENTS RECOVERY V81.5",
+      "Partite archiviate: " + updated.length,
+      "Copertura iniziale: " + before,
+      "Copertura aggiornata: " + after,
+      "Nuovi eventi validi: " + (after - before),
+      "Partite controllate: " + checked,
+      "Richieste backend: " + metrics.requests
+    ].join("\n");
+
+  } catch (error) {
+
+    v815Out.textContent =
+      "V81.5 ERRORE: " + error.message;
+
+  } finally {
+
+    penaltyVarRequests = oldBudget;
+    v6SearchMetrics = null;
+
+    v815Btn.disabled = false;
+    searchBtn.disabled = false;
+
+    renderV79ApiInfo();
+  }
+};
