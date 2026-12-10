@@ -10038,3 +10038,118 @@ v819Btn.onclick = async () => {
     renderV79ApiInfo();
   }
 };
+// V82.4 - BATCH API TEST
+
+const v824Btn = document.createElement("button");
+
+v824Btn.type = "button";
+v824Btn.textContent =
+  "TEST RECUPERO MULTIPLO SERIE A";
+
+v824Btn.style.cssText =
+  "width:100%;padding:14px;" +
+  "background:#1d4ed8;color:white;" +
+  "border:0;border-radius:10px;margin:12px 0;";
+
+const v824Out = document.createElement("pre");
+
+v824Out.style.cssText =
+  "white-space:pre-wrap;color:#38bdf8;";
+
+searchBtn.before(v824Btn, v824Out);
+
+v824Btn.onclick = async () => {
+
+  if (searchBtn.disabled || v6SearchMetrics) return;
+
+  const buttons = [
+    searchBtn, v815Btn, v816Btn,
+    v819Btn, v824Btn
+  ];
+
+  const states = buttons.map(b => b.disabled);
+
+  buttons.forEach(b => b.disabled = true);
+
+  const metrics = {
+    requests: 0,
+    startedAt: performance.now()
+  };
+
+  v6SearchMetrics = metrics;
+
+  try {
+
+    const rows = await window.V814Backtest.load();
+
+    const ids = rows.filter(r =>
+      r.leagueId === 135 &&
+      ![0,1].includes(r.outcomes?.penaltyRate)
+    ).sort((a,b) => b.kickoff-a.kickoff)
+      .slice(0,5).map(r => r.fixtureId);
+
+    if (!ids.length)
+      throw new Error("Nessuna partita da testare");
+
+    v824Out.textContent = "Test in corso...";
+
+    const response = await fetch(BACKEND +
+      "/api/football?path=%2Ffixtures&ids=" +
+      encodeURIComponent(ids.join("-")),
+      {cache:"no-store"});
+
+    if (!response.ok)
+      throw new Error("HTTP " + response.status);
+
+    const raw = await response.json();
+
+    const body =
+      raw?.data?.response ? raw.data : raw;
+
+    if (Object.keys(body?.errors || {}).length)
+      throw new Error(JSON.stringify(body.errors));
+
+    if (!Array.isArray(body?.response))
+      throw new Error("Formato risposta non riconosciuto");
+
+    const games = new Map(body.response.filter(g =>
+      ids.includes(Number(g?.fixture?.id)) &&
+      Number(g?.league?.id) === 135 &&
+      g?.fixture?.status?.short === "FT"
+    ).map(g => [Number(g.fixture.id),g]));
+
+    const lines = [
+      "TEST BATCH V82.4",
+      "Partite richieste: " + ids.length,
+      "Partite corrispondenti: " + games.size,
+
+      "Con eventi: " + [...games.values()].filter(g =>
+        Array.isArray(g.events) &&
+        g.events.length > 0).length,
+
+      "Con statistiche: " + [...games.values()].filter(g =>
+        Array.isArray(g.statistics) &&
+        g.statistics.length >= 2).length,
+
+      "Nessuna modifica allo storico"
+    ];
+
+    v824Out.textContent = lines.join("\n");
+
+  } catch (e) {
+
+    v824Out.textContent = "TEST BATCH: " + e.message;
+
+  } finally {
+
+    v824Out.textContent +=
+      "\nRichieste backend: " + metrics.requests;
+
+    v6SearchMetrics = null;
+
+    buttons.forEach((b,i) =>
+      b.disabled = states[i]);
+
+    renderV79ApiInfo();
+  }
+};
