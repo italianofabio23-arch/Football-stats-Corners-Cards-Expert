@@ -5972,6 +5972,7 @@ const profileBudget = {
 
 const fixturePlayersCache = new Map();
 
+
 async function fetchFixturePlayers(fixtureId) {
   const id = Number(fixtureId);
 
@@ -5983,17 +5984,40 @@ async function fetchFixturePlayers(fixtureId) {
     return fixturePlayersCache.get(id);
   }
 
+  // V83 SMART API - CACHE GIOCATORI
+  const key = "V83_FIXTURE_PLAYERS:" + id;
+  const maxAge = 30 * 24 * 60 * 60 * 1000;
+
   const request = (async () => {
     try {
+      const saved = await v76ReadStorage(key);
+
+      if (
+        saved &&
+        Array.isArray(saved.players) &&
+        saved.players.length >= 2 &&
+        Date.now() - saved.savedAt < maxAge
+      ) {
+        return saved.players;
+      }
+    } catch (error) {
+      console.warn("Cache giocatori:", error);
+    }
+
+    try {
       const url =
-        BACKEND + "/api/football?path=/fixtures/players&fixture=" + id;
+        BACKEND +
+        "/api/football?path=/fixtures/players&fixture=" +
+        id;
 
       const response = await fetch(url, {
         cache: "no-store"
       });
 
       if (!response.ok) {
-        throw new Error("Giocatori HTTP " + response.status);
+        throw new Error(
+          "Giocatori HTTP " + response.status
+        );
       }
 
       const data = await response.json();
@@ -6002,11 +6026,30 @@ async function fetchFixturePlayers(fixtureId) {
         throw new Error("Errore API giocatori");
       }
 
-      return Array.isArray(data.response)
+      const players = Array.isArray(data.response)
         ? data.response : [];
 
+      if (
+        players.length >= 2 &&
+        players.every(team =>
+          Array.isArray(team.players) &&
+          team.players.length > 0
+        )
+      ) {
+        try {
+          await v76WriteStorage(key, {
+            savedAt: Date.now(),
+            players
+          });
+        } catch (error) {
+          console.warn("Salvataggio giocatori:", error);
+        }
+      }
+
+      return players;
+
     } catch (error) {
-      console.warn("Dati giocatori non disponibili:", id, error);
+      console.warn("Dati giocatori:", id, error);
       return [];
     }
   })();
@@ -6015,12 +6058,13 @@ async function fetchFixturePlayers(fixtureId) {
 
   const players = await request;
 
-  if (players.length === 0) {
+  if (players.length < 2) {
     fixturePlayersCache.delete(id);
   }
 
   return players;
 }
+
 // ==========================================
 // PROFILO GIOCATORE - FALLI E CARTELLINI
 // ==========================================
