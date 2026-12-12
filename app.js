@@ -5856,6 +5856,17 @@ async function buildHistoricalPenaltyVar(
   fixtures, teamId = null, maxFixtures = 12
 ) {
 
+// V83 SMART API - PAUSA RIGORI E VAR
+const pausePenaltyVar = true;
+
+if (pausePenaltyVar) {
+  return {
+    ...buildPenaltyVarProfile([]),
+    requestedSample: 0,
+    paused: true
+  };
+}
+  
   const samples = [];
   const seen = new Set();
 // V81 - SMART PROFILE BUDGET
