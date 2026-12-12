@@ -8279,18 +8279,7 @@ const awayEventFixtures =
   eventVenueHistory(
     awayHistory, awayTeamId, "away"
   );
-    const [homeProfile, awayProfile] =
-      await Promise.all([
-        buildTeamCornerCardProfile(
-          homeTeamId,
-          homeFixtures
-        ),
-
-        buildTeamCornerCardProfile(
-          awayTeamId,
-          awayFixtures
-        )
-      ]);
+    
 const [homeAnomalyProfile, awayAnomalyProfile] =
   await Promise.all([
     homeAnomalyFixtures.length >= 8
@@ -8309,6 +8298,20 @@ const [homeAnomalyProfile, awayAnomalyProfile] =
         )
       : Promise.resolve(null)
   ]);
+
+const [homeProfile, awayProfile] =
+  await Promise.all([
+    buildTeamCornerCardProfile(
+      homeTeamId,
+      homeFixtures
+    ),
+
+    buildTeamCornerCardProfile(
+      awayTeamId,
+      awayFixtures
+    )
+  ]);
+    
     const cornerCardPrediction =
       buildMatchCornerCardPrediction(
         homeProfile,
