@@ -4258,82 +4258,76 @@ teamGroups.forEach(({ type, label, category, markets, lines }) => {
       return scoreB - scoreA;
     });
 
-    if (options.length) {
+  
+    options.forEach((option) => {
       candidates.push({
         match,
-        prediction: options.find(option =>
-  !candidates.some(candidate =>
-    candidate.prediction.label === option.label
-  )
-) || options[0],
-      score: (() => {
-  const selected = options.find(option =>
-    !candidates.some(candidate =>
-      candidate.prediction.label === option.label
-    )
-  ) || options[0];
-
-  return selected.value * 0.65 +
-         selected.confidence * 0.35;
-})()
+        prediction: option,
+        score:
+          option.value * 0.65 +
+          option.confidence * 0.35
       });
-    }
+    });
   });
 
-  
-const picks = candidates
-  .filter(({ match, prediction, score }) => {
-    if (
-      prediction.value < 68 ||
-      prediction.confidence < 55 ||
-      score < 65
-    ) {
-      return false;
-    }
+  const picks = candidates
+    .filter(({ match, prediction, score }) => {
+      if (
+        prediction.value < 68 ||
+        prediction.confidence < 55 ||
+        score < 65
+      ) {
+        return false;
+      }
 
-    const label = String(prediction.label || "");
+      const label = String(prediction.label || "");
+      const lineMatch = label.match(
+        /\bOver\s+(\d+(?:\.\d+)?)/i
+      );
 
-    const lineMatch = label.match(
-      /\bOver\s+(\d+(?:\.\d+)?)/i
-    );
+      if (!lineMatch) return false;
 
-    if (!lineMatch) return false;
+      const category = /Cartellini/i.test(label)
+        ? "cards"
+        : /Corner/i.test(label)
+          ? "corner"
+          : null;
 
-    const category = /Cartellini/i.test(label)
-      ? "cards"
-      : /Corner/i.test(label)
-        ? "corner"
-        : null;
+      if (!category) return false;
 
-    if (!category) return false;
+      const side = label.startsWith("🏠")
+        ? "-home"
+        : label.startsWith("✈️")
+          ? "-away"
+          : "";
 
-    const side = label.startsWith("🏠")
-      ? "-home"
-      : label.startsWith("✈️")
-        ? "-away"
-        : "";
+      const stats = getV6CalibrationStats(
+        category + side,
+        Number(lineMatch[1]),
+        prediction.value,
+        match.league || ""
+      );
 
-    const stats = getV6CalibrationStats(
-      category + side,
-      Number(lineMatch[1]),
-      prediction.value,
-      match.league || ""
-    );
+      if (!stats.enoughData) return false;
 
-    if (!stats.enoughData) return false;
+      const calibrationError = Math.abs(
+        stats.expectedPercent -
+        stats.observedPercent
+      );
 
-    const calibrationError = Math.abs(
-      stats.expectedPercent -
-      stats.observedPercent
-    );
-
-    return (
-      stats.lower95 >= 70 &&
-      calibrationError <= 10
-    );
-  })
-  .sort((a, b) => b.score - a.score)
-  .slice(0, 6);
+      return (
+        stats.lower95 >= 70 &&
+        calibrationError <= 10
+      );
+    })
+    .sort((a, b) => b.score - a.score)
+    .filter((item, index, list) =>
+      list.findIndex(other =>
+        other.match === item.match
+      ) === index
+    )
+    .slice(0, 6);
+                    
                                 
 
   
