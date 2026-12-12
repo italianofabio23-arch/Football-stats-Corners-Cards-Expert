@@ -2666,6 +2666,30 @@ const anomalyScannerHTML = `
       Partite con anomalie: ${anomalyMatches.length}
       <br>
       Anomalie rilevate: ${anomalyCount}
+      <br><br>
+<strong>🔎 DIAGNOSTICA SCANNER</strong>
+<br>
+Partite senza segnali preliminari:
+${matches.filter(m =>
+  !(m.realAnomalies || []).some(a =>
+    /corner|cartellini/i.test(a.label)
+  )
+).length}
+<br>
+Mercati con storico campionato insufficiente:
+${matches.flatMap(m => m.realAnomalies || [])
+  .filter(a =>
+    /corner|cartellini/i.test(a.label) &&
+    a.leagueN < 25
+  ).length}
+<br>
+Mercati con scostamento insufficiente:
+${matches.flatMap(m => m.realAnomalies || [])
+  .filter(a =>
+    /corner|cartellini/i.test(a.label) &&
+    a.leagueN >= 25 &&
+    !a.leagueConfirmed
+  ).length}
     </div>
 
     ${anomalyMatches.length === 0
