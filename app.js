@@ -7153,24 +7153,47 @@ function summarizeRefereeProfile(profile) {
 }
 const h2hFixturesCache = new Map();
 
+
 async function fetchH2HFixtures(homeId, awayId) {
 
   const h = Number(homeId);
   const a = Number(awayId);
 
-  if (!Number.isInteger(h) ||
-      !Number.isInteger(a) ||
-      h <= 0 || a <= 0 || h === a) {
+  if (
+    !Number.isInteger(h) ||
+    !Number.isInteger(a) ||
+    h <= 0 || a <= 0 || h === a
+  ) {
     return [];
   }
 
-  const key = [h, a].sort((x, y) => x - y).join("-");
+  const key = [h, a]
+    .sort((x, y) => x - y)
+    .join("-");
+
+  const storageKey = "V83_H2H:" + key;
+  const maxAge = 24 * 60 * 60 * 1000;
 
   if (h2hFixturesCache.has(key)) {
     return h2hFixturesCache.get(key);
   }
 
   const request = (async () => {
+
+    try {
+      const saved = await v76ReadStorage(storageKey);
+
+      if (
+        Array.isArray(saved?.fixtures) &&
+        saved.fixtures.length > 0 &&
+        Date.now() - saved.savedAt >= 0 &&
+        Date.now() - saved.savedAt < maxAge
+      ) {
+        return saved.fixtures;
+      }
+    } catch (error) {
+      console.warn("Cache H2H:", error);
+    }
 
     const url = BACKEND +
       "/api/football?path=%2Ffixtures%2Fheadtohead" +
@@ -7186,53 +7209,73 @@ async function fetchH2HFixtures(homeId, awayId) {
 
     const data = await response.json();
 
-    if (!Array.isArray(data.response) ||
-        Object.keys(data.errors || {}).length > 0) {
+    if (
+      !Array.isArray(data.response) ||
+      Object.keys(data.errors || {}).length > 0
+    ) {
       throw new Error("Dati H2H non validi");
     }
 
     const seen = new Set();
 
-    return data.response
-      .filter(g => {
+    const fixtures = data.response.filter(g => {
 
-        const id = Number(g?.fixture?.id);
-        const time = Number(g?.fixture?.timestamp);
-        const gh = Number(g?.teams?.home?.id);
-        const ga = Number(g?.teams?.away?.id);
+      const id = Number(g?.fixture?.id);
+      const time = Number(g?.fixture?.timestamp);
+      const gh = Number(g?.teams?.home?.id);
+      const ga = Number(g?.teams?.away?.id);
 
-        if (!id || seen.has(id) ||
-            g?.fixture?.status?.short !== "FT" ||
-            !(time > 0 && time * 1000 < Date.now())) {
-          return false;
-        }
+      if (
+        !id || seen.has(id) ||
+        g?.fixture?.status?.short !== "FT" ||
+        !(time > 0 && time * 1000 < Date.now())
+      ) return false;
 
-        if (!((gh === h && ga === a) ||
-              (gh === a && ga === h))) {
-          return false;
-        }
+      if (
+        !((gh === h && ga === a) ||
+          (gh === a && ga === h))
+      ) return false;
 
-        seen.add(id);
-        return true;
+      seen.add(id);
+      return true;
 
-      })
-      .sort((x, y) =>
-        y.fixture.timestamp - x.fixture.timestamp
-      )
-      .slice(0, 5);
+    }).sort((x, y) =>
+      y.fixture.timestamp - x.fixture.timestamp
+    ).slice(0, 5);
+
+    if (fixtures.length > 0) {
+      try {
+        await v76WriteStorage(storageKey, {
+          savedAt: Date.now(),
+          fixtures
+        });
+      } catch (error) {
+        console.warn("Salvataggio H2H:", error);
+      }
+    }
+
+    return fixtures;
 
   })();
 
   h2hFixturesCache.set(key, request);
 
   try {
-    return await request;
+    const fixtures = await request;
+
+    if (!fixtures.length) {
+      h2hFixturesCache.delete(key);
+    }
+
+    return fixtures;
+
   } catch (error) {
     h2hFixturesCache.delete(key);
     console.warn("Errore H2H:", error);
     return [];
   }
-      }
+                 }
+
 async function buildH2HAnomalySamples(homeId, awayId) {
 
   const hId = Number(homeId);
