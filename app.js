@@ -6528,7 +6528,7 @@ async function fetchLeagueAnomalyFixtures(
   const storageKey =
     "V79_LEAGUE_HISTORY:" + key;
 
-  const maxAge = 6 * 60 * 60 * 1000;
+  const maxAge = 24 * 60 * 60 * 1000;
 
   if (leagueAnomalyCache.has(key)) {
     return leagueAnomalyCache.get(key);
