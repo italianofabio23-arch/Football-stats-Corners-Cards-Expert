@@ -7843,7 +7843,13 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
             }
           );
 
-          if (passed) break;
+          if (
+  passed &&
+  (
+    leagueSamples.length === 0 ||
+    results[results.length - 1]?.leagueConfirmed === true
+  )
+) break;
         }
       }
 
