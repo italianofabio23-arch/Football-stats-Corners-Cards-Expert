@@ -2567,14 +2567,26 @@ const anomalyMatches = matches
   .map(m => ({
     ...m,
     realAnomalies: (m.realAnomalies || [])
+    
       .filter(a =>
-        a.leagueConfirmed === true &&
-        a.leagueN >= 25
+        (
+          a.leagueConfirmed === true &&
+          a.leagueN >= 25
+        ) ||
+        (
+          /corner|cartellini/i.test(a.label) &&
+          a.frequency >= 75 &&
+          a.homeN >= 8 &&
+          a.awayN >= 8
+        )
       )
       .sort((a, b) =>
+        Number(b.leagueConfirmed === true) -
+        Number(a.leagueConfirmed === true) ||
         b.frequency - a.frequency ||
-        b.leagueGap - a.leagueGap
+        (b.leagueGap || 0) - (a.leagueGap || 0)
       )
+    
   }))
   .filter(m => m.realAnomalies.length > 0)
   .sort((a, b) =>
