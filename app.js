@@ -8429,6 +8429,17 @@ const yellowCardCandidates = [
 
 async function v81RedProfile(fixtures, teamId) {
 
+// V83 SMART API - PAUSA ESPULSIONI
+const pauseRedCards = true;
+
+if (pauseRedCards) {
+  return {
+    ...buildRedCardDetector({ samples: [] }),
+    requestedSample: 0,
+    paused: true
+  };
+}
+  
   const samples = [];
   const budget = { used: 0, max: 4 };
 
