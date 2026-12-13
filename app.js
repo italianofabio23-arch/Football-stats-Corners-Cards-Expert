@@ -4110,6 +4110,9 @@ anomalyScannerHTML +
 "</details>" +
   
 
+`<details class="market-box">
+  <summary>🟥 Espulsioni, rigori e VAR - studio storico</summary>` +
+  
   await v80EventPanel(
     "🟥 RED CARD EXPERT V80", "red"
   ) +
@@ -4135,14 +4138,22 @@ anomalyScannerHTML +
     </small>
 
   </details>` +
+
 await v813EventsDashboard() +
+"</details>" +
+`<details class="market-box">
+  <summary>🧪 Vecchi modelli e simulazioni - non validati</summary>` +
+  
   renderCornerCardAiAgent(matches) +
 
   renderCornerCardModerateSlip(matches) +
 
   renderHighOddsCornerCardSlip(matches) +
 
-  anomalyMatches.map(renderMatchCard).join("");
+  
+anomalyMatches.map(renderMatchCard).join("") +
+"</details>";
+  
   
   // V6 STUDIO TV - Esporta corner e cartellini
   try {
