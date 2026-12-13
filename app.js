@@ -2751,6 +2751,97 @@ ${[...new Set(upcomingMatches.map(m =>
 
     </div>
 
+<div class="market-box" style="
+  margin-top:12px;
+  padding:12px;
+  border:1px solid #38bdf8;
+  border-radius:12px;
+">
+
+  <h3 style="color:#38bdf8;">
+    🎯 V83 PLAYER EXPERT
+  </h3>
+
+  <small>
+    Frequenze storiche • Formazioni non confermate
+  </small>
+
+  ${matches.filter(m =>
+    m.playerAdvancedCandidates?.length > 0
+  ).length === 0
+    ? `<p>Nessun segnale individuale disponibile.</p>`
+    : matches.filter(m =>
+        m.playerAdvancedCandidates?.length > 0
+      ).map(m => `
+
+      <div style="margin-top:15px;">
+
+        <strong style="color:#f8fafc;">
+          ⚽ ${escapeHtml(m.home)} -
+          ${escapeHtml(m.away)}
+        </strong>
+
+        ${m.playerAdvancedCandidates.map(p => `
+
+          <div style="
+            margin-top:10px;
+            padding:10px;
+            background:#1e293b;
+            border-radius:10px;
+          ">
+
+            <strong>
+              ${escapeHtml(p.name)}
+            </strong>
+
+            <small>
+              • ${escapeHtml(p.teamSide)}
+            </small>
+
+            <div style="margin-top:6px;">
+              ${escapeHtml(p.market)}
+            </div>
+
+            <div style="
+              font-size:23px;
+              font-weight:800;
+              color:${p.frequency >= 90 ? "#38bdf8" :
+                     p.frequency >= 80 ? "#22c55e" :
+                     "#eab308"};
+            ">
+              ${p.frequency}%
+            </div>
+
+            <div style="
+              background:#334155;
+              height:8px;
+              border-radius:10px;
+              overflow:hidden;
+            ">
+              <div style="
+                width:${p.frequency}%;
+                height:100%;
+                background:${p.frequency >= 90 ? "#38bdf8" :
+                            p.frequency >= 80 ? "#22c55e" :
+                            "#eab308"};
+              "></div>
+            </div>
+
+            <small style="color:#94a3b8;">
+              ${p.hits}/${p.samples} presenze valide
+            </small>
+
+          </div>
+
+        `).join("")}
+
+      </div>
+
+    `).join("")}
+
+</div>
+
+
     ${anomalyMatches.length === 0
       ? `<p>Nessuna anomalia supera i filtri.</p>`
       : anomalyMatches.map(m => `
