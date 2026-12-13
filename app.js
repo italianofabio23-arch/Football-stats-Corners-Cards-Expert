@@ -6826,7 +6826,7 @@ const leagueBudget = budgets.get(key);
           homeId,
           awayId,
           isHome: true,
-
+...v83GoalSample(game, homeId),
 // V83 - STATISTICHE AVANZATE CAMPIONATI
 extraFor: parsed.extra.home,
 extraAgainst: parsed.extra.away,
@@ -7420,7 +7420,7 @@ async function buildH2HAnomalySamples(homeId, awayId) {
           Number(game?.teams?.home?.id) === hId,
 
         isHome: true,
-
+...v83GoalSample(game, hId),
 // V83 - STATISTICHE AVANZATE H2H
 extraFor: parsed.extra.home,
 extraAgainst: parsed.extra.away,
@@ -7819,7 +7819,7 @@ if (updateHistory && validCornerHistory) {
         halvesAgainst: ownRow && opponentRow
           ? parsed.halves[isHome ? "away" : "home"]
           : null,
-
+...v83GoalSample(game, id),
 // V83 - STATISTICHE AVANZATE SQUADRE
 extraFor: parsed.extra[isHome ? "home" : "away"],
 extraAgainst: parsed.extra[isHome ? "away" : "home"],
