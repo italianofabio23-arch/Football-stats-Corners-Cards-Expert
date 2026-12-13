@@ -6163,6 +6163,30 @@ appearances:
             stats?.games?.minutes
           ),
 
+// V83 - PLAYER STATISTICS EXPERT
+advancedStats: Object.fromEntries(
+  Object.entries({
+    shots: stats?.shots?.total,
+    shotsOnTarget: stats?.shots?.on,
+    goals: stats?.goals?.total,
+    assists: stats?.goals?.assists,
+    foulsDrawn: stats?.fouls?.drawn,
+    tackles: stats?.tackles?.total,
+    offsides: stats?.offsides,
+    saves: stats?.goals?.saves
+  }).map(([key, value]) => [
+    key,
+    value !== null &&
+    value !== undefined &&
+    value !== "" &&
+    Number.isInteger(Number(value)) &&
+    Number(value) >= 0
+      ? Number(value)
+      : null
+  ])
+),
+
+        
         fouls:
           safeNumber(
             stats?.fouls?.committed
