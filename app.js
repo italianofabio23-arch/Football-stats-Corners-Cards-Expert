@@ -2574,7 +2574,7 @@ const anomalyMatches = matches
           a.leagueN >= 25
         ) ||
         (
-        /corner|cartellini|tiri|falli|fuorigioco/i.test(a.label) &&
+        /corner|cartellini|tiri|falli|fuorigioco|gol/i.test(a.label) &&
           a.frequency >= 75 &&
           a.homeN >= 8 &&
           a.awayN >= 8
@@ -2687,21 +2687,21 @@ const anomalyScannerHTML = `
 Partite senza segnali preliminari:
 ${matches.filter(m =>
   !(m.realAnomalies || []).some(a =>
-    /corner|cartellini|tiri|falli|fuorigioco/i.test(a.label)
+    /corner|cartellini|tiri|falli|fuorigioco|gol/i.test(a.label)
   )
 ).length}
 <br>
 Mercati con storico campionato insufficiente:
 ${matches.flatMap(m => m.realAnomalies || [])
   .filter(a =>
-    /corner|cartellini|tiri|falli|fuorigioco/i.test(a.label) &&
+    /corner|cartellini|tiri|falli|fuorigioco|gol/i.test(a.label) &&
     a.leagueN < 25
   ).length}
 <br>
 Mercati con scostamento insufficiente:
 ${matches.flatMap(m => m.realAnomalies || [])
   .filter(a =>
-    /corner|cartellini|tiri|falli|fuorigioco/i.test(a.label) &&
+    /corner|cartellini|tiri|falli|fuorigioco|gol/i.test(a.label) &&
     a.leagueN >= 25 &&
     !a.leagueConfirmed
   ).length}
