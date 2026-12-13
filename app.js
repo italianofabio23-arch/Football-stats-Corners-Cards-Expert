@@ -8011,24 +8011,50 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
           lines = [0.5];
         }
 
-        for (const line of lines.reverse()) {
+        
+// V83 - SCANNER OVER
+for (const line of [...lines].sort((a, b) => b - a)) {
 
-          const passed = evaluate(
-            name + " " + side + " " + period + " Over " + line,
-            s => {
-              const v = getValue(s, type, period, side);
-              return v === null ? null : v > line;
-            }
-          );
+  const passed = evaluate(
+    name + " " + side + " " + period + " Over " + line,
+    s => {
+      const v = getValue(s, type, period, side);
+      return v === null ? null : v > line;
+    }
+  );
 
-          if (
-  passed &&
-  (
-    leagueSamples.length === 0 ||
-    results[results.length - 1]?.leagueConfirmed === true
-  )
-) break;
-        }
+  if (
+    passed &&
+    (
+      leagueSamples.length === 0 ||
+      results[results.length - 1]?.leagueConfirmed === true
+    )
+  ) break;
+}
+
+// V83 - SCANNER UNDER
+if (type !== "redCards") {
+
+  for (const line of [...lines].sort((a, b) => a - b)) {
+
+    const passed = evaluate(
+      name + " " + side + " " + period + " Under " + line,
+      s => {
+        const v = getValue(s, type, period, side);
+        return v === null ? null : v < line;
+      }
+    );
+
+    if (
+      passed &&
+      (
+        leagueSamples.length === 0 ||
+        results[results.length - 1]?.leagueConfirmed === true
+      )
+    ) break;
+  }
+}
+        
       }
 
       if (type !== "redCards") {
