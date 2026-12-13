@@ -178,21 +178,29 @@ async function recordPredictionHistory(match) {
   
   const history = loadPredictionHistory();
 
-  const fixtureId =
-    match?.raw?.fixture?.id ??
-    match?.fixture?.id ??
-    match?.id ??
-    null;
+  
+const raw = match.raw;
+const fixtureId = Number(raw?.fixture?.id);
+const leagueId = Number(raw?.league?.id);
+const season = Number(raw?.league?.season);
+const homeId = Number(raw?.teams?.home?.id);
+const awayId = Number(raw?.teams?.away?.id);
 
-  const baseData = {
-    fixtureId,
-    home: match?.home || "",
-    away: match?.away || "",
-    league: match?.league || "",
-    date: match?.date || "",
-    sampleSize: Number(prediction?.sampleSize) || 0,
-    status: "pending"
-  };
+if (![fixtureId, leagueId, season, homeId, awayId]
+  .every(id => Number.isSafeInteger(id) && id > 0)) return;
+
+const baseData = {
+  fixtureId, leagueId, season, homeId, awayId,
+  home: match.home || "",
+  away: match.away || "",
+  league: match.league || "",
+  date: new Date(kickoff).toISOString(),
+  sampleSize: Number(prediction.sampleSize) || 0,
+  source: "prematch-model",
+  validationVersion: 85,
+  status: "pending"
+};
+  
 
   
 
@@ -654,6 +662,18 @@ try {
       }
       d.found++;
 
+if (item.validationVersion === 85 && (
+  Number(fixture?.league?.id) !== item.leagueId ||
+  Number(fixture?.league?.season) !== item.season ||
+  Number(fixture?.teams?.home?.id) !== item.homeId ||
+  Number(fixture?.teams?.away?.id) !== item.awayId ||
+  Date.parse(fixture?.fixture?.date) !== kickoff
+)) {
+  issue(item, "V85: identita o data non corrispondente");
+  continue;
+}
+
+      
       const status = fixture?.fixture?.status?.short;
       if (status !== "FT") {
         issue(item, "Stato " + status);
