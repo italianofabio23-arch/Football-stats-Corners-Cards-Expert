@@ -6428,24 +6428,79 @@ if (minutes > 0) {
       }
     });
 
-  const candidates = Array.from(playerMap.values())
-    .map((player) => ({
-      ...player,
-      yellowCardScore:
-        calculateYellowCardScore(player)
-    }))
-    .filter(
-      (player) =>
-        player.appearances >= 2 &&
-        player.minutes >= 90 &&
-        player.yellowCardScore >= 45
-    )
-    .sort(
-      (a, b) =>
-        b.yellowCardScore -
-        a.yellowCardScore
-    )
-    .slice(0, 2);
+  
+// V83 - PLAYER ANOMALIES ENGINE
+const playerMarkets = {
+  shots: ["Tiri totali", [0.5, 1.5, 2.5, 3.5]],
+  shotsOnTarget: ["Tiri in porta", [0.5, 1.5, 2.5]],
+  goals: ["Gol", [0.5, 1.5]],
+  assists: ["Assist", [0.5]],
+  foulsDrawn: ["Falli subiti", [0.5, 1.5, 2.5]],
+  tackles: ["Contrasti", [0.5, 1.5, 2.5]],
+  offsides: ["Fuorigioco", [0.5, 1.5]],
+  saves: ["Parate", [1.5, 2.5, 3.5, 4.5]]
+};
+
+const candidates = Array.from(playerMap.values())
+.map(player => {
+
+  const advancedSignals = [];
+
+  for (const [key, config] of Object.entries(
+    playerMarkets
+  )) {
+
+    const samples = (
+      player.advancedSamples?.[key] || []
+    ).filter(s =>
+      s.minutes >= 60 &&
+      Number.isInteger(s.value) &&
+      s.value >= 0
+    );
+
+    if (samples.length < 6) continue;
+
+    const [label, lines] = config;
+
+    for (const line of [...lines].reverse()) {
+
+      const hits = samples.filter(
+        s => s.value > line
+      ).length;
+
+      const frequency = Math.floor(
+        hits / samples.length * 100
+      );
+
+      if (frequency < 75) continue;
+
+      advancedSignals.push({
+        market: label + " Over " + line,
+        hits,
+        samples: samples.length,
+        frequency
+      });
+
+      break;
+    }
+  }
+
+  return {
+    ...player,
+    advancedSignals,
+    yellowCardScore:
+      calculateYellowCardScore(player)
+  };
+
+}).filter(player =>
+  (
+    player.appearances >= 2 &&
+    player.minutes >= 90 &&
+    player.yellowCardScore >= 45
+  ) ||
+  player.advancedSignals.length > 0
+);
+  
   
   try {
     if (candidates.length > 0) {
@@ -8875,12 +8930,40 @@ const yellowCardCandidates = [
       "Ospite"
   }))
 ]
-  .sort(
-    (a, b) =>
-      Number(b.yellowCardScore || 0) -
-      Number(a.yellowCardScore || 0)
-  )
-  .slice(0, 2);
+  
+.filter(player =>
+  player.appearances >= 2 &&
+  player.minutes >= 90 &&
+  player.yellowCardScore >= 45
+)
+.sort((a, b) =>
+  b.yellowCardScore - a.yellowCardScore
+)
+.slice(0, 2);
+
+// V83 - PLAYER ADVANCED CANDIDATES
+const playerAdvancedCandidates = [
+  ...homeYellowCandidates.map(p => ({
+    ...p,
+    teamSide: "Casa"
+  })),
+  ...awayYellowCandidates.map(p => ({
+    ...p,
+    teamSide: "Ospite"
+  }))
+].flatMap(p =>
+  (p.advancedSignals || []).map(signal => ({
+    playerId: p.id,
+    name: p.name,
+    position: p.position,
+    teamSide: p.teamSide,
+    ...signal
+  }))
+).sort((a, b) =>
+  b.frequency - a.frequency ||
+  b.samples - a.samples
+).slice(0, 12);
+    
     let realAnomalies = buildRealAnomalies(
   homeAnomalyProfile,
   awayAnomalyProfile
@@ -9212,6 +9295,7 @@ anomalyDebug: {
                  s.halvesAgainst?.corners).length
 },
 cornerCardPrediction,
+  playerAdvancedCandidates,
      yellowCardCandidates,
        cornerCardConfidence: {
   corner: cornerConfidence,
