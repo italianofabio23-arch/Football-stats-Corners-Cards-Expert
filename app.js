@@ -3883,7 +3883,39 @@ const v813EventsDashboard = async () => {
 };
 resultsContainer.innerHTML =
 
-  anomalyScannerHTML +
+  
+`<article class="match-card">
+  <h2 style="color:#38bdf8;">
+    🧠 V85 PREDICTIVE EXPERT
+  </h2>
+
+  <p>Validazione predittiva: non ancora disponibile.</p>
+  <small>Solo analisi statistica. Nessuna selezione validata.</small>
+
+  <h3>📅 RIEPILOGO GIORNALIERO</h3>
+
+  ${getSearchDates().map(day => {
+    const byDay = m => {
+      const d = new Date(m.raw?.fixture?.date || m.date || "");
+      return Number.isFinite(d.getTime()) &&
+        formatApiDate(d) === day;
+    };
+
+    return `<p>
+      <strong>${escapeHtml(day.split("-").reverse().join("/"))}</strong><br>
+      Future rilevate: ${upcomingMatches.filter(byDay).length}<br>
+      Analizzate: ${matches.filter(byDay).length}
+    </p>`;
+  }).join("")}
+
+  <small>Conteggi dello scanner, non garanzia di copertura API.</small>
+</article>
+
+<details class="market-box">
+  <summary>🔬 Anomalie storiche - solo studio</summary>` +
+anomalyScannerHTML +
+"</details>" +
+  
 
   await v80EventPanel(
     "🟥 RED CARD EXPERT V80", "red"
