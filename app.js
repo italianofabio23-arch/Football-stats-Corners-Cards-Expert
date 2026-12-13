@@ -8025,38 +8025,76 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
     return true;
     }
 
-  for (const type of ["corners", "yellowCards", "redCards"]) {
+  
+// V83 - MOTORE ANOMALIE AVANZATO
+for (const type of [
+  "corners",
+  "yellowCards",
+  "shots",
+  "shotsOnTarget",
+  "fouls",
+  "offsides"
+]) {
 
-    const name = {
-      corners: "Corner",
-      yellowCards: "Cartellini gialli",
-      redCards: "Espulsioni"
-    }[type];
+  const name = {
+    corners: "Corner",
+    yellowCards: "Cartellini gialli",
+    shots: "Tiri totali",
+    shotsOnTarget: "Tiri in porta",
+    fouls: "Falli",
+    offsides: "Fuorigioco"
+  }[type];
 
-    for (const period of ["FT", "1T", "2T"]) {
+  for (const period of ["FT", "1T", "2T"]) {
 
-      for (const side of ["Totali", "Casa", "Ospite"]) {
+    for (const side of ["Totali", "Casa", "Ospite"]) {
 
-        const total = side === "Totali";
-        let lines;
+      const total = side === "Totali";
+      let lines;
 
-        if (type === "corners") {
-          lines = period === "FT"
-                      ? (total ? [7.5,8.5,9.5,10.5,11.5]
-                     : [3.5,4.5,5.5,6.5])
-            : (total ? [3.5,4.5,5.5,6.5]
-                     : [1.5,2.5,3.5,4.5]);
+      if (type === "corners") {
+        lines = period === "FT"
+          ? (total ? [7.5,8.5,9.5,10.5,11.5]
+                   : [3.5,4.5,5.5,6.5])
+          : (total ? [3.5,4.5,5.5,6.5]
+                   : [1.5,2.5,3.5,4.5]);
 
-        } else if (type === "yellowCards") {
-          lines = period === "FT"
-                        ? (total ? [3.5,4.5,5.5,6.5,7.5]
-                     : [1.5,2.5,3.5,4.5])
-            : (total ? [1.5,2.5,3.5,4.5]
-                     : [1.5,2.5,3.5]);
+      } else if (type === "yellowCards") {
+        lines = period === "FT"
+          ? (total ? [3.5,4.5,5.5,6.5,7.5]
+                   : [1.5,2.5,3.5,4.5])
+          : (total ? [1.5,2.5,3.5,4.5]
+                   : [1.5,2.5,3.5]);
 
-        } else {
-          lines = [0.5];
-        }
+      } else if (type === "shots") {
+        lines = period === "FT"
+          ? (total ? [19.5,21.5,23.5,25.5,27.5,29.5]
+                   : [7.5,9.5,11.5,13.5,15.5])
+          : (total ? [8.5,10.5,12.5,14.5]
+                   : [3.5,4.5,5.5,6.5,7.5]);
+
+      } else if (type === "shotsOnTarget") {
+        lines = period === "FT"
+          ? (total ? [5.5,6.5,7.5,8.5,9.5,10.5]
+                   : [1.5,2.5,3.5,4.5,5.5])
+          : (total ? [2.5,3.5,4.5,5.5]
+                   : [0.5,1.5,2.5,3.5]);
+
+      } else if (type === "fouls") {
+        lines = period === "FT"
+          ? (total ? [19.5,21.5,23.5,25.5,27.5]
+                   : [8.5,10.5,12.5,14.5])
+          : (total ? [8.5,10.5,12.5,14.5]
+                   : [3.5,4.5,5.5,6.5]);
+
+      } else if (type === "offsides") {
+        lines = period === "FT"
+          ? (total ? [1.5,2.5,3.5,4.5,5.5]
+                   : [0.5,1.5,2.5,3.5])
+          : (total ? [0.5,1.5,2.5,3.5]
+                   : [0.5,1.5,2.5]);
+      }
+      
 
         
 // V83 - SCANNER OVER
