@@ -2864,95 +2864,118 @@ ${[...new Set(upcomingMatches.map(m =>
 
         ${m.realAnomalies.map(a => `
 
-          <div style="
-            margin-top:10px;
-            padding:10px;
-            border-bottom:1px solid #334155;
-          ">
-
-            <strong>
-              ${escapeHtml(a.label)}
-            </strong>
-
-            <div style="
-              font-size:23px;
-              font-weight:800;
-              color:${a.frequency >= 90 ? "#38bdf8" :
-                      a.frequency >= 80 ? "#22c55e" :
-                      "#eab308"};
-            ">
-              ${a.frequency}%
-            </div>
-
-            <small>
-              🏠 ${a.homeHits}/${a.homeN}
-              • ✈️ ${a.awayHits}/${a.awayN}
-            </small>
-            
+        
 <div style="
-  margin-top:10px;
-  padding:10px;
-  background:#1e293b;
-  border-radius:10px;
-  border:1px solid ${a.leagueConfirmed
-    ? "#22c55e" : "#eab308"};
+  margin-top:14px;
+  padding:14px;
+  background:linear-gradient(145deg,#172337,#0f172a);
+  border:1px solid #334155;
+  border-radius:14px;
+  color:#f8fafc;
 ">
 
-  <strong style="color:${a.leagueConfirmed
-    ? "#22c55e" : "#eab308"};">
-    ${a.leagueConfirmed
-      ? "✓ ANOMALIA CONFERMATA"
-      : "⚠ SEGNALE PRELIMINARE"}
+  <strong style="font-size:16px;">
+    ${escapeHtml(a.label)}
   </strong>
 
-  <br>
-
-  <small>
-    🛡️ ANTI-FALSE V83
-  </small>
-
-  <div style="margin-top:8px;">
-    Frequenza storica: ${a.frequency}%
+  <div style="
+    font-size:30px;
+    font-weight:900;
+    margin-top:8px;
+    color:${a.frequency >= 90 ? "#38bdf8" :
+           a.frequency >= 80 ? "#22c55e" :
+           "#eab308"};
+  ">
+    ${a.frequency}%
   </div>
+
+  <small>Frequenza storica minima</small>
+
+  ${[
+    {
+      name: "🏠 " + m.home,
+      hits: a.homeHits,
+      total: a.homeN
+    },
+    {
+      name: "✈️ " + m.away,
+      hits: a.awayHits,
+      total: a.awayN
+    }
+  ].map(row => {
+
+    const pct = row.total > 0
+      ? Math.floor(row.hits / row.total * 100)
+      : 0;
+
+    return `
+      <div style="margin-top:14px;">
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:8px;
+        ">
+          <strong>${escapeHtml(row.name)}</strong>
+
+          <strong style="color:#22c55e;">
+            ${pct}%
+          </strong>
+        </div>
+
+        <div style="
+          height:11px;
+          background:#334155;
+          border-radius:10px;
+          overflow:hidden;
+          margin-top:6px;
+        ">
+          <div style="
+            width:${pct}%;
+            height:100%;
+            background:linear-gradient(
+              90deg,#15803d,#4ade80
+            );
+          "></div>
+        </div>
+
+        <small style="color:#94a3b8;">
+          ${row.hits}/${row.total} partite valide
+        </small>
+
+      </div>
+    `;
+
+  }).join("")}
 
   <div style="
-    height:9px;
-    background:#334155;
+    margin-top:14px;
+    padding:10px;
+    background:#0f172a;
     border-radius:8px;
-    overflow:hidden;
-    margin-top:4px;
   ">
-    <div style="
-      width:${a.frequency}%;
-      height:100%;
-      background:#22c55e;
-    "></div>
-  </div>
 
-  <div style="margin-top:8px;">
-    Limite Wilson 95%:
-    ${a.sampleLower95 ?? "N/D"}%
-  </div>
+    <strong style="color:${a.leagueConfirmed
+      ? "#22c55e" : "#eab308"};">
+      ${a.leagueConfirmed
+        ? "✓ ANOMALIA CONFERMATA"
+        : "⚠ SEGNALE PRELIMINARE"}
+    </strong>
 
-  <div style="
-    height:9px;
-    background:#334155;
-    border-radius:8px;
-    overflow:hidden;
-    margin-top:4px;
-  ">
-    <div style="
-      width:${a.sampleLower95 ?? 0}%;
-      height:100%;
-      background:#38bdf8;
-    "></div>
+    <br>
+
+    <small style="color:#38bdf8;">
+      🛡️ Anti-False Wilson:
+      ${a.sampleLower95 ?? "N/D"}%
+    </small>
+
   </div>
 
   <small style="color:#94a3b8;">
     Frequenze storiche, non probabilità garantite.
   </small>
-
-</div>
+  
 
 
 <div style="
