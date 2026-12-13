@@ -8747,7 +8747,13 @@ const [homePenaltyVar, awayPenaltyVar] =
 
 let leaguePenaltyVar = null;
 
-if (!v6SearchMetrics?.guardianStop) {
+    
+if (
+  !homePenaltyVar?.paused &&
+  !awayPenaltyVar?.paused &&
+  !v6SearchMetrics?.guardianStop
+) {
+  
 
   try {
 
