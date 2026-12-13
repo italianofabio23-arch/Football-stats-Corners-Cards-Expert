@@ -322,6 +322,94 @@ if (existingIndex === -1 && Date.now() < kickoff) {
 
 await savePredictionHistory(history);
 }
+
+// V85 - AUDIT PREVISIONI REALI
+function renderV85HistoryAudit() {
+  const history = loadPredictionHistory();
+  const unique = new Map();
+
+  for (const x of history) {
+    const created = Date.parse(x.createdAt);
+    const kickoff = Date.parse(x.date);
+    const p = x.probability;
+
+    if (
+      x.validationVersion !== 85 ||
+      x.source !== "prematch-model" ||
+      ![x.fixtureId, x.leagueId, x.season]
+        .every(id => Number.isSafeInteger(id) && id > 0) ||
+      !Number.isFinite(x.line) ||
+      !Number.isFinite(p) || p < 0 || p > 100 ||
+      !Number.isFinite(created) ||
+      !Number.isFinite(kickoff) || created >= kickoff
+    ) continue;
+
+    const key = [x.fixtureId, x.type, x.line].join("|");
+    const old = unique.get(key);
+
+    if (!old || created < Date.parse(old.createdAt)) {
+      unique.set(key, x);
+    }
+  }
+
+  const rows = [...unique.values()];
+
+  const settled = rows.filter(x =>
+    x.status === "settled" &&
+    typeof x.won === "boolean" &&
+    Number.isFinite(x.result) &&
+    x.won === (x.result > x.line) &&
+    Date.parse(x.settledAt) > Date.parse(x.date) &&
+    Date.parse(x.settledAt) <= Date.now()
+  );
+
+  const groups = new Map();
+
+  for (const x of settled) {
+    const band = Math.min(9, Math.floor(x.probability / 10));
+    const key = [
+      x.leagueId, x.season, x.type, x.line, band
+    ].join("|");
+
+    const g = groups.get(key) || {
+      label: x.league + " " + x.season + " | " +
+        x.type + " Over " + x.line + " | " +
+        band * 10 + "-" + (band + 1) * 10 + "%",
+      n: 0, wins: 0, sum: 0, error: 0
+    };
+
+    g.n++;
+    g.wins += Number(x.won);
+    g.sum += x.probability;
+    g.error += (x.probability / 100 - Number(x.won)) ** 2;
+
+    groups.set(key, g);
+  }
+
+  return `
+    <p>Previsioni V85 registrate: ${rows.length}</p>
+    <p>In attesa di esito: ${
+      rows.filter(x => x.status === "pending").length
+    }</p>
+    <p>Esiti verificati: ${settled.length}</p>
+
+    <details>
+      <summary>📊 Verifica per mercato e fascia</summary>
+
+      ${[...groups.values()].sort((a,b) => b.n-a.n)
+        .slice(0,20).map(g => `
+          <p>${escapeHtml(g.label)}<br>
+          Esiti: ${g.wins}/${g.n}<br>
+          Stima media: ${(g.sum/g.n).toFixed(1)}%<br>
+          Frequenza reale: ${(100*g.wins/g.n).toFixed(1)}%<br>
+          Brier: ${(g.error/g.n).toFixed(3)}</p>
+        `).join("") || "<p>Nessun esito V85 verificato.</p>"}
+
+      <small>Massimo 20 gruppi per numerosita. Solo diagnostica.</small>
+    </details>`;
+}
+
+  
 let historyUpdateInFlight = null;
 
 function updatePredictionHistoryResults() {
@@ -3919,8 +4007,10 @@ resultsContainer.innerHTML =
     🧠 V85 PREDICTIVE EXPERT
   </h2>
 
-  <p>Validazione predittiva: non ancora disponibile.</p>
-  <small>Solo analisi statistica. Nessuna selezione validata.</small>
+  
+${renderV85HistoryAudit()}
+<small>Solo analisi statistica. Validazione in verifica.</small>
+
 
   <h3>📅 RIEPILOGO GIORNALIERO</h3>
 
