@@ -8222,11 +8222,13 @@ function countVenue(history, teamId, side) {
   ).length;
 }
 
+
 const needsRecovery =
   homeHistory.length < 20 ||
   awayHistory.length < 20 ||
-  countVenue(homeHistory, homeTeamId, "home") < 30 ||
-countVenue(awayHistory, awayTeamId, "away") < 30;
+  countVenue(homeHistory, homeTeamId, "home") < 10 ||
+  countVenue(awayHistory, awayTeamId, "away") < 10;
+    
 
 const leagueId = Number(sourceGame?.league?.id);
 const previousSeason =
