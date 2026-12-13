@@ -7581,7 +7581,7 @@ function summarizeRefereeProfile(profile) {
 const h2hFixturesCache = new Map();
 
 
-async function fetchH2HFixtures(homeId, awayId) {
+async function fetchH2HFixtures(homeId, awayId, budget = null) {
 
   const h = Number(homeId);
   const a = Number(awayId);
@@ -7622,6 +7622,26 @@ async function fetchH2HFixtures(homeId, awayId) {
       console.warn("Cache H2H:", error);
     }
 
+// V84 - CONTROLLO CONSUMO H2H
+if (budget) {
+
+  const usage = readV79Usage();
+
+  if (
+    budget.used >= budget.max ||
+    v6SearchMetrics?.guardianStop ||
+    (v6SearchMetrics?.requests || 0) >=
+      V79_SCAN_LIMIT - 40 ||
+    usage.calls >= V76_API_DAILY_LIMIT - 40 ||
+    Number(usage.blockedUntil || 0) > Date.now()
+  ) {
+    return [];
+  }
+
+  budget.used++;
+}
+
+    
     const url = BACKEND +
       "/api/football?path=%2Ffixtures%2Fheadtohead" +
       "&h2h=" + key + "&last=5";
@@ -7708,7 +7728,19 @@ async function buildH2HAnomalySamples(homeId, awayId) {
   const hId = Number(homeId);
   const aId = Number(awayId);
 
-  const fixtures = await fetchH2HFixtures(hId, aId);
+  
+// V84 - SMART H2H BUDGET
+const h2hBudget = v6SearchMetrics
+  ? (v6SearchMetrics.h2hBudget ||= {
+      used: 0,
+      max: 24
+    })
+  : { used: 0, max: 24 };
+
+const fixtures = await fetchH2HFixtures(
+  hId, aId, h2hBudget
+);
+  
 
   const samples = [];
 
@@ -7735,8 +7767,8 @@ async function buildH2HAnomalySamples(homeId, awayId) {
     try {
 
       const stats = await fetchFixtureStatistics(
-        fixtureId
-      );
+  fixtureId, h2hBudget
+);
 
       const h = stats.find(
         r => Number(r?.team?.id) === hId
