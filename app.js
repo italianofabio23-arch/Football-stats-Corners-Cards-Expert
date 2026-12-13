@@ -6307,7 +6307,7 @@ const recentFixtures = Array.isArray(fixtures)
   }
 
   const candidateCacheKey =
-    "yellow_candidates_v83_" +
+    "yellow_candidates_v83_2_" +
     teamId + "_" +
     recentFixtures
       .map(game => game.fixture.id)
