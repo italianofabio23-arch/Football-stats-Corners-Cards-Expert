@@ -6307,7 +6307,7 @@ const recentFixtures = Array.isArray(fixtures)
   }
 
   const candidateCacheKey =
-    "yellow_candidates_v3_" +
+    "yellow_candidates_v83_" +
     teamId + "_" +
     recentFixtures
       .map(game => game.fixture.id)
@@ -6391,9 +6391,32 @@ if (
       const minutes =
         safeNumber(player.minutes);
 
-      if (minutes > 0) {
-        current.appearances += 1;
-      }
+    
+// V83 - PLAYER HISTORY EXPERT
+if (minutes > 0) {
+
+  current.appearances += 1;
+
+  current.advancedSamples ||= {};
+
+  for (const [market, value] of Object.entries(
+    player.advancedStats || {}
+  )) {
+
+    if (
+      !Number.isInteger(value) ||
+      value < 0
+    ) continue;
+
+    current.advancedSamples[market] ||= [];
+
+    current.advancedSamples[market].push({
+      value,
+      minutes
+    });
+  }
+}
+      
 
       current.minutes += minutes;
       current.fouls += safeNumber(player.fouls);
