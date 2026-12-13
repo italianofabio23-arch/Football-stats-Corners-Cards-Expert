@@ -3789,7 +3789,9 @@ if (Date.now() >= kickoff) continue;
     ) continue;
 
     const id =
-      "V81:" + fixtureId + ":" + x.key;
+      
+"V85:" + fixtureId + ":" + x.key;
+    
 
     if (ids.has(id)) continue;
 
@@ -3960,6 +3962,62 @@ const v813EventsDashboard = async () => {
 
     const rows = [...unique.values()];
 
+// V85 - AUDIT EVENTI PER CAMPIONATO E STAGIONE
+const cohorts = new Map();
+const seenV85 = new Set();
+
+for (const x of archive) {
+  if (x?.validationVersion !== 85 ||
+      x.model !== "V81" ||
+      !markets.some(([key]) => key === x.market) ||
+      ![x.fixtureId,x.leagueId,x.season].every(n =>
+        Number.isSafeInteger(n) && n > 0) ||
+      !(Date.parse(x.createdAt) < Date.parse(x.date)) ||
+      x.status !== "settled" ||
+      ![0,1].includes(x.result) ||
+      !(Date.parse(x.settledAt) >= Date.parse(x.date)+10800000) ||
+      !(Date.parse(x.settledAt) <= Date.now()) ||
+      x.resultSource !== (x.market === "redRate"
+        ? "statistics" : "recorded-events")) continue;
+
+  const id = x.fixtureId + ":" + x.market;
+
+  if (seenV85.has(id)) continue;
+  seenV85.add(id);
+
+  const key = [x.leagueId,x.season,x.market].join("|");
+
+  const g = cohorts.get(key) || {
+    leagueId:x.leagueId,
+    season:x.season,
+    market:x.market,
+    n:0,
+    positive:0
+  };
+
+  g.n++;
+  g.positive += x.result;
+  cohorts.set(key,g);
+}
+
+const auditV85 = `<details class="market-box">
+  <summary>📊 V85 - Esiti eventi per campionato</summary>
+
+  ${[...cohorts.values()].sort((a,b)=>b.n-a.n)
+    .slice(0,20).map(g=>`<p>
+      Campionato ID ${g.leagueId} - ${g.season}<br>
+      ${markets.find(([k])=>k===g.market)[1]}<br>
+      Eventi registrati: ${g.positive}/${g.n}<br>
+      Frequenza: ${(100*g.positive/g.n).toFixed(1)}%<br>
+      ${g.market==="redRate"
+        ? "Wilson: "+(100*v83WilsonLower(g.positive,g.n)).toFixed(1)+"%"
+        : "Copertura eventi da verificare"}
+    </p>`).join("") || "<p>Nessun esito V85 disponibile.</p>"}
+
+  <small>Solo diagnostica. Nessuna probabilita futura validata.</small>
+</details>`;
+
+    
     const cards = markets.map(([key, label]) => {
 
       const data = rows.filter(
