@@ -8243,6 +8243,40 @@ if (type === "goals") {
     };
   }
 
+// V83 - ANTI FALSE SAMPLE CONTROL
+function v83WilsonLower(hits, total) {
+
+  if (
+    !Number.isInteger(total) ||
+    !Number.isInteger(hits) ||
+    total <= 0 ||
+    hits < 0 ||
+    hits > total
+  ) return 0;
+
+  const z = 1.96;
+  const p = hits / total;
+  const z2 = z * z;
+
+  const denominator = 1 + z2 / total;
+
+  const center = p + z2 / (2 * total);
+
+  const margin = z * Math.sqrt(
+    p * (1 - p) / total +
+    z2 / (4 * total * total)
+  );
+
+  return Math.max(
+    0,
+    Math.min(
+      1,
+      (center - margin) / denominator
+    )
+  );
+}
+
+    
     function evaluate(label, test) {
     const h = rate(home, test);
     const a = rate(away, test);
@@ -8280,7 +8314,16 @@ if (type === "goals") {
       awayHits: a.hits,
       awayN: a.n,
 
-      frequency: Math.floor(minimum * 100),
+      
+frequency: Math.floor(minimum * 100),
+
+sampleLower95: Math.floor(
+  Math.min(
+    v83WilsonLower(h.hits, h.n),
+    v83WilsonLower(a.hits, a.n)
+  ) * 100
+),
+      
 
       leagueHits: l.hits,
       leagueN: l.n,
