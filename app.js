@@ -274,9 +274,10 @@ const selections = [
     const line = Number(selection.market.line);
 const probability = Number(selection.market.percent);
 
+    
 const uniqueId =
-  `${fixtureId || `${baseData.date}-${baseData.home}-${baseData.away}`}` +
-  `-${selection.type}-${line}`;
+  `V85-${fixtureId}-${selection.type}-${line}`;
+    
 
 const existingIndex = history.findIndex(
   (item) => item.id === uniqueId
@@ -306,7 +307,9 @@ confidence: [
 
 
 
-if (existingIndex === -1) {
+
+if (existingIndex === -1 && Date.now() < kickoff) {
+  
   history.push({
     ...item,
     createdAt: new Date().toISOString(),
@@ -1169,7 +1172,14 @@ function getHistoricalMarketStats(type, line, league = "") {
   );
 })
     
-    .sort((a, b) => getTime(b) - getTime(a));
+    
+.sort((a, b) => getTime(b) - getTime(a))
+.filter((item, index, list) =>
+  list.findIndex(x =>
+    Number(x.fixtureId) === Number(item.fixtureId)
+  ) === index
+);
+  
 
   const leagueSettled = normalizedLeague
     ? allSettled.filter(
