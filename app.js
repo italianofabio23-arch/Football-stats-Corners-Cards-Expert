@@ -6824,6 +6824,11 @@ const leagueBudget = budgets.get(key);
           awayId,
           isHome: true,
 
+// V83 - STATISTICHE AVANZATE CAMPIONATI
+extraFor: parsed.extra.home,
+extraAgainst: parsed.extra.away,
+
+      
           realCornersFor: read(h, "Corner Kicks"),
           realCornersAgainst: read(a, "Corner Kicks"),
 
@@ -7413,6 +7418,11 @@ async function buildH2HAnomalySamples(homeId, awayId) {
 
         isHome: true,
 
+// V83 - STATISTICHE AVANZATE H2H
+extraFor: parsed.extra.home,
+extraAgainst: parsed.extra.away,
+
+        
         realCornersFor: read(h, "Corner Kicks"),
         realCornersAgainst: read(a, "Corner Kicks"),
 
@@ -7807,6 +7817,11 @@ if (updateHistory && validCornerHistory) {
           ? parsed.halves[isHome ? "away" : "home"]
           : null,
 
+// V83 - STATISTICHE AVANZATE SQUADRE
+extraFor: parsed.extra[isHome ? "home" : "away"],
+extraAgainst: parsed.extra[isHome ? "away" : "home"],
+
+          
         realCornersFor: readFullStat(ownRow, "Corner Kicks"),
         realCornersAgainst: readFullStat(opponentRow, "Corner Kicks"),
 
