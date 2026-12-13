@@ -5707,6 +5707,29 @@ async function fetchFixtureStatistics(
     ) {
       return saved.rows;
     }
+    
+// V84 - ANTI WASTE CACHE
+try {
+
+  const unavailable =
+    await v76ReadStorage(key + ":EMPTY");
+
+  const age =
+    Date.now() - unavailable?.savedAt;
+
+  if (
+    Number.isFinite(age) &&
+    age >= 0 &&
+    age < 24 * 60 * 60 * 1000
+  ) {
+    return [];
+  }
+
+} catch (error) {
+  console.warn("Lettura cache dati assenti:", error);
+}
+
+    
 // V81 - RED CARD EXTRA REQUEST BUDGET
 
 if (redBudget) {
@@ -5767,6 +5790,21 @@ if (redBudget) {
       }
     }
 
+// V84 - CACHE STATISTICHE NON DISPONIBILI
+if (
+  Array.isArray(data.response) &&
+  data.response.length === 0
+) {
+  try {
+    await v76WriteStorage(key + ":EMPTY", {
+      savedAt: Date.now()
+    });
+  } catch (error) {
+    console.warn("Cache dati assenti:", error);
+  }
+}
+
+    
     return rows;
   })();
 
