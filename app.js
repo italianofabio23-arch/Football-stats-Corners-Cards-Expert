@@ -402,7 +402,14 @@ function renderV85HistoryAudit() {
           Esiti: ${g.wins}/${g.n}<br>
           Stima media: ${(g.sum/g.n).toFixed(1)}%<br>
           Frequenza reale: ${(100*g.wins/g.n).toFixed(1)}%<br>
-          Brier: ${(g.error/g.n).toFixed(3)}</p>
+          
+Wilson 95%: ${(100*v83WilsonLower(g.wins,g.n)).toFixed(1)}%<br>
+Scarto reale - stima: ${(100*g.wins/g.n-g.sum/g.n).toFixed(1)} punti<br>
+Campione: ${g.n >= 50
+  ? "almeno 50 esiti - da verificare"
+  : "insufficiente (" + g.n + "/50)"}<br>
+Brier: ${(g.error/g.n).toFixed(3)}</p>
+
         `).join("") || "<p>Nessun esito V85 verificato.</p>"}
 
       <small>Massimo 20 gruppi per numerosita. Solo diagnostica.</small>
