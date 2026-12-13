@@ -2862,7 +2862,59 @@ ${[...new Set(upcomingMatches.map(m =>
           • ${escapeHtml(formatMatchDate(m.date))}
         </small>
 
-        ${m.realAnomalies.map(a => `
+        
+${Object.entries(
+  m.realAnomalies.reduce((groups, a) => {
+
+    const label = a.label;
+
+    const category =
+      /corner/i.test(label)
+        ? "🚩 CORNER" :
+      /cartellini/i.test(label)
+        ? "🟨 CARTELLINI" :
+      /tiri in porta/i.test(label)
+        ? "🎯 TIRI IN PORTA" :
+      /tiri/i.test(label)
+        ? "💥 TIRI TOTALI" :
+      /falli/i.test(label)
+        ? "⚔️ FALLI" :
+      /fuorigioco/i.test(label)
+        ? "🚩 FUORIGIOCO" :
+      /gol/i.test(label)
+        ? "⚽ GOL E GOAL/NO GOAL" :
+      /espulsioni/i.test(label)
+        ? "🟥 ESPULSIONI" :
+        "📊 ALTRI MERCATI";
+
+    (groups[category] ||= []).push(a);
+
+    return groups;
+
+  }, {})
+).map(([category, rows], index) => `
+
+<details ${index === 0 ? "open" : ""}
+  style="
+    margin-top:12px;
+    padding:10px;
+    background:#111827;
+    border:1px solid #334155;
+    border-radius:12px;
+  ">
+
+  <summary style="
+    cursor:pointer;
+    color:#38bdf8;
+    font-size:15px;
+    font-weight:800;
+    padding:8px;
+  ">
+    ${escapeHtml(category)} (${rows.length})
+  </summary>
+
+  ${rows.map(a => `
+  
 
         
 <div style="
@@ -3069,7 +3121,13 @@ ${[...new Set(upcomingMatches.map(m =>
 </div>
           </div>
 
-        `).join("")}
+      
+`).join("")}
+
+</details>
+
+`).join("")}
+
 ${m.realAnomalies.some(a =>
   /cartellini|espulsioni/i.test(a.label)
 ) ? `
