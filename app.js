@@ -2631,18 +2631,16 @@ const anomalyMatches = matches
     ...m,
     realAnomalies: (m.realAnomalies || [])
     
-      .filter(a =>
-        (
-          a.leagueConfirmed === true &&
-          a.leagueN >= 25
-        ) ||
-        (
-        /corner|cartellini|tiri|falli|fuorigioco|gol/i.test(a.label) &&
-          a.frequency >= 75 &&
-          a.homeN >= 8 &&
-          a.awayN >= 8
-        )
-      )
+      
+.filter(a =>
+  a.leagueConfirmed === true &&
+  a.leagueN >= 25 &&
+  a.homeN >= 8 &&
+  a.awayN >= 8 &&
+  a.frequency >= 75 &&
+  a.leagueGap >= 15
+)
+      
       .sort((a, b) =>
         Number(b.leagueConfirmed === true) -
         Number(a.leagueConfirmed === true) ||
@@ -3911,7 +3909,7 @@ await v813EventsDashboard() +
 
   renderHighOddsCornerCardSlip(matches) +
 
-  matches.map(renderMatchCard).join("");
+  anomalyMatches.map(renderMatchCard).join("");
   
   // V6 STUDIO TV - Esporta corner e cartellini
   try {
