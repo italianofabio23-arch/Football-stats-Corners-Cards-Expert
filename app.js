@@ -2621,7 +2621,10 @@ try {
     ) return [];
 
     return m.realAnomalies.filter(a =>
-      a.leagueConfirmed === true &&
+      
+/corner|cartellini/i.test(a.label) &&
+a.leagueConfirmed === true &&
+      
       a.homeN >= 8 &&
       a.awayN >= 8 &&
       a.leagueN >= 25 &&
