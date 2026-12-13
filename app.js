@@ -2702,6 +2702,50 @@ ${matches.flatMap(m => m.realAnomalies || [])
     a.leagueN >= 25 &&
     !a.leagueConfirmed
   ).length}
+  
+<br><br>
+<strong>🌍 COPERTURA CAMPIONATI V83</strong>
+
+${[...new Set(upcomingMatches.map(m =>
+  m.league || "Non identificato"
+))].sort().map(league => {
+
+  const total = upcomingMatches.filter(m =>
+    (m.league || "Non identificato") === league
+  ).length;
+
+  const analyzed = matches.filter(m =>
+    (m.league || "Non identificato") === league
+  );
+
+  const valid = analyzed.filter(m =>
+    m.anomalyDebug?.homeValid >= 8 &&
+    m.anomalyDebug?.awayValid >= 8
+  ).length;
+
+  const color =
+    valid === total ? "#22c55e" :
+    valid > 0 ? "#eab308" :
+    "#ef4444";
+
+  return `
+    <div style="
+      padding:8px;
+      margin-top:6px;
+      border-bottom:1px solid #334155;
+    ">
+      <strong>${escapeHtml(league)}</strong>
+      <br>
+      Analizzate: ${analyzed.length}/${total}
+      <br>
+      <span style="color:${color}">
+        Campione squadre: ${valid}/${total}
+      </span>
+    </div>
+  `;
+
+}).join("")}
+
     </div>
 
     ${anomalyMatches.length === 0
