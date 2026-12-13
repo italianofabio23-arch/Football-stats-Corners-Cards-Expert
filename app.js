@@ -8209,7 +8209,18 @@ if (!teamBudgets.has(id)) {
   });
 }
 
+
 const teamBudget = teamBudgets.get(id);
+
+// V84 - SMART TEAM PRIORITY
+teamBudget.shared =
+  updateHistory && v6SearchMetrics
+    ? (v6SearchMetrics.generalTeamBudget ||= {
+        used: 0,
+        max: 24
+      })
+    : null;
+  
   const samples = [];
 
   for (const game of matches) {
