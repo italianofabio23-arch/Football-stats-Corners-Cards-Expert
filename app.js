@@ -937,7 +937,55 @@ const fetch = async (...args) => {
   );
 
   if (v6SearchMetrics) {
-    v6SearchMetrics.requests++;
+    
+v6SearchMetrics.requests++;
+
+// V84 - API CONSUMPTION MONITOR
+try {
+
+  const url = new URL(
+    typeof args[0] === "string"
+      ? args[0]
+      : args[0]?.url || String(args[0]),
+    window.location.href
+  );
+
+  const path =
+    url.searchParams.get("path") || "";
+
+  let type = "Altre";
+
+  if (path.includes("/statistics")) {
+    type = "Statistiche";
+  } else if (path.includes("/headtohead")) {
+    type = "H2H";
+  } else if (path.includes("/players")) {
+    type = "Giocatori";
+  } else if (path.includes("/events")) {
+    type = "Eventi";
+  } else if (url.searchParams.has("team")) {
+    type = "Squadre";
+  } else if (url.searchParams.has("league")) {
+    type = "Campionati";
+  } else if (url.searchParams.has("date")) {
+    type = "Calendario";
+  } else if (url.searchParams.has("id")) {
+    type = "Risultati";
+  }
+
+  const counters =
+    (v6SearchMetrics.apiByType ||= {});
+
+  counters[type] =
+    (counters[type] || 0) + 1;
+
+} catch (error) {
+  const counters =
+    (v6SearchMetrics.apiByType ||= {});
+
+  counters.Altre = (counters.Altre || 0) + 1;
+}
+    
   }
 renderV79ApiInfo();
   const response = await window.fetch(...args);
@@ -1025,6 +1073,19 @@ penaltyVarRequests = 0;
     resultsInfo.textContent +=
       " | API backend: " + metrics.requests +
       " | Tempo: " + seconds + " s";
+    
+// V84 - REPORT CONSUMO API
+const apiReport = Object.entries(
+  metrics.apiByType || {}
+).sort((a, b) => b[1] - a[1]);
+
+resultsInfo.textContent +=
+  " | V84 API REPORT: " +
+  apiReport.map(([type, count]) =>
+    type + ": " + count
+  ).join(" • ");
+
+    
 renderV79ApiInfo();
     v6SearchMetrics = null;
     stopLoading();
