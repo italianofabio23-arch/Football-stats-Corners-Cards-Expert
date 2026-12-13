@@ -478,6 +478,30 @@ const coverage = `<div class="market-box">
   <p>Con gruppo storico che supera i criteri temporali: ${comparable.length}</p>
 
   <small>Conteggio di mercati, non di partite. Screening esplorativo: non certifica la singola previsione.</small>
+
+${comparable.length ? `
+  <details>
+    <summary>Mercati confrontabili - simulazione (${comparable.length})</summary>
+
+    ${comparable.slice(0,30).map(x => {
+      const band = Math.min(9, Math.floor(x.probability/10));
+
+      const g = reviewed.get([
+        x.leagueId,x.season,x.type,x.line,band
+      ].join("|"));
+
+      return `<p>
+        <strong>${escapeHtml(x.home)} - ${escapeHtml(x.away)}</strong><br>
+        ${escapeHtml(x.type)} Over ${x.line}<br>
+        Stima registrata: ${x.probability.toFixed(1)}%<br>
+        Test successivo: ${g.test.wins}/${g.test.n}<br>
+        Wilson test: ${g.test.lower.toFixed(1)}%
+      </p>`;
+    }).join("")}
+
+    <small>Massimo 30 mercati. Nessuna indicazione di puntata.</small>
+  </details>` : "<p>Nessun mercato confrontabile: verifica temporale non superata o dati insufficienti.</p>"}
+  
 </div>`;
 
 
