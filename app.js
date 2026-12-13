@@ -7837,7 +7837,7 @@ async function fetchRecentTeamFixtures(teamId, last = 6) {
   const cacheKey = id + "-" + limit;
   const storageKey = "V76_TEAM_HISTORY";
   const key = storageKey + ":" + cacheKey;
-  const maxAge = 6 * 60 * 60 * 1000;
+  const maxAge = 24 * 60 * 60 * 1000;
 
   const cached = recentFixturesCache.get(cacheKey);
 
