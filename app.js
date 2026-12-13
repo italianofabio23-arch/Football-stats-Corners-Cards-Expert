@@ -2426,7 +2426,9 @@ match.realAnomalies.length > 0 ? `
       ">
         
 ${a.leagueConfirmed
-  ? "ANOMALIA CONFERMATA"
+  
+? "ANOMALIA STORICA - SOLO STUDIO"
+  
   : "SEGNALE PRELIMINARE"}
   
       </small>
@@ -2733,7 +2735,9 @@ const anomalyScannerHTML = `
   <article class="match-card">
 
     <h2 style="color:#22c55e;">
-      🔥 V6 SCANNER ANOMALIE REALI
+      
+🔬 V85 ANOMALIE STORICHE - SOLO STUDIO
+
     </h2>
 
     <div class="market-box">
@@ -3070,7 +3074,9 @@ ${Object.entries(
     <strong style="color:${a.leagueConfirmed
       ? "#22c55e" : "#eab308"};">
       ${a.leagueConfirmed
-        ? "✓ ANOMALIA CONFERMATA"
+        
+? "✓ ANOMALIA STORICA - SOLO STUDIO"
+        
         : "⚠ SEGNALE PRELIMINARE"}
     </strong>
 
@@ -3084,7 +3090,9 @@ ${Object.entries(
   </div>
 
   <small style="color:#94a3b8;">
-    Frequenze storiche, non probabilità garantite.
+  
+Frequenza storica: non e una probabilita predittiva validata.
+
   </small>
   
 
