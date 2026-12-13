@@ -10548,6 +10548,59 @@ if (backupInfo) {
       "Migrazione OK | Storico OK: " +
       history.length + " record";
 
+// V84 - CACHE MEMORY MONITOR
+try {
+
+  const db = await openV76Database();
+
+  const keys = await new Promise(
+    (resolve, reject) => {
+
+      const tx = db.transaction(
+        "cache", "readonly"
+      );
+
+      const request =
+        tx.objectStore("cache").getAllKeys();
+
+      request.onsuccess = () =>
+        resolve(request.result);
+
+      request.onerror = () =>
+        reject(request.error);
+    }
+  );
+
+  const count = prefix =>
+    keys.filter(key =>
+      String(key).startsWith(prefix)
+    ).length;
+
+  info.textContent +=
+    " | 🧠 CACHE V84" +
+    " | Statistiche: " +
+    keys.filter(key =>
+      String(key).startsWith(
+        "V76_FIXTURE_STATS:"
+      ) &&
+      !String(key).endsWith(":EMPTY")
+    ).length +
+    " | Squadre: " +
+    count("V76_TEAM_HISTORY:") +
+    " | Campionati: " +
+    count("V79_LEAGUE_HISTORY:") +
+    " | H2H: " +
+    count("V83_H2H:") +
+    " | Giocatori: " +
+    count("V83_FIXTURE_PLAYERS:") +
+    " | Totale chiavi: " +
+    keys.length;
+
+} catch (error) {
+  console.warn("Monitor cache V84:", error);
+}
+
+    
   } catch (error) {
     info.style.color = "#ef4444";
 
