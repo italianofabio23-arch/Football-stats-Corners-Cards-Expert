@@ -7904,6 +7904,58 @@ anomalySamples: samples,
     )
   };
 }
+
+// V83 - REAL GOAL STATISTICS
+function v83GoalSample(game, teamId) {
+
+  const homeId = Number(game?.teams?.home?.id);
+  const awayId = Number(game?.teams?.away?.id);
+  const id = Number(teamId);
+
+  const ft = game?.score?.fulltime;
+  const ht = game?.score?.halftime;
+
+  const valid = n =>
+    Number.isInteger(n) && n >= 0;
+
+  const empty = {
+    goalsFor: null,
+    goalsAgainst: null,
+    goalHalvesFor: null,
+    goalHalvesAgainst: null
+  };
+
+  if (
+    game?.fixture?.status?.short !== "FT" ||
+    ![homeId, awayId].includes(id) ||
+    !valid(ft?.home) ||
+    !valid(ft?.away)
+  ) return empty;
+
+  const own = id === homeId ? "home" : "away";
+  const other = own === "home" ? "away" : "home";
+
+  const validHalves =
+    valid(ht?.home) &&
+    valid(ht?.away) &&
+    ht.home <= ft.home &&
+    ht.away <= ft.away;
+
+  return {
+    goalsFor: ft[own],
+    goalsAgainst: ft[other],
+
+    goalHalvesFor: validHalves
+      ? [ht[own], ft[own] - ht[own]]
+      : null,
+
+    goalHalvesAgainst: validHalves
+      ? [ht[other], ft[other] - ht[other]]
+      : null
+  };
+}
+
+    
 function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSamples = []) {
 
   const home = (homeProfile?.anomalySamples || [])
