@@ -375,9 +375,13 @@ function renderV85HistoryAudit() {
       label: x.league + " " + x.season + " | " +
         x.type + " Over " + x.line + " | " +
         band * 10 + "-" + (band + 1) * 10 + "%",
-      n: 0, wins: 0, sum: 0, error: 0
+      
+n: 0, wins: 0, sum: 0, error: 0, records: []
+      
     };
 
+g.records.push(x);
+    
     g.n++;
     g.wins += Number(x.won);
     g.sum += x.probability;
@@ -386,19 +390,48 @@ function renderV85HistoryAudit() {
     groups.set(key, g);
   }
 
-// V85 - CONTROLLO PRELIMINARE DELLE COORTI
+
+// V85 - VERIFICA TEMPORALE SU ESITI SUCCESSIVI
 const review = [...groups.values()].map(g => {
-  const rate = 100 * g.wins / g.n;
-  const mean = g.sum / g.n;
-  const lower = 100 * v83WilsonLower(g.wins, g.n);
+  const ordered = [...g.records].sort((a,b) =>
+    Date.parse(a.date) - Date.parse(b.date) ||
+    a.fixtureId - b.fixtureId
+  );
 
-  const passed =
-    g.n >= 50 &&
-    lower >= 75 &&
-    Math.abs(rate - mean) <= 5;
+  const first = ordered.slice(0,50);
 
-  return { ...g, rate, mean, lower, passed };
+  const cutoff = first.length === 50
+    ? Math.max(...first.map(x => Date.parse(x.settledAt)))
+    : Infinity;
+
+  const later = ordered.slice(50).filter(x =>
+    Date.parse(x.createdAt) > cutoff
+  );
+
+  const stats = items => {
+    const n = items.length;
+    const wins = items.filter(x => x.won).length;
+    const rate = n ? 100*wins/n : 0;
+    const mean = n ? items.reduce((s,x) =>
+      s+x.probability,0)/n : 0;
+    const lower = 100*v83WilsonLower(wins,n);
+
+    return {
+      n, wins, rate, mean, lower,
+      passed: n >= 50 && lower >= 75 &&
+        Math.abs(rate-mean) <= 5
+    };
+  };
+
+  const training = stats(first);
+  const test = stats(later);
+
+  return {
+    ...g, training, test,
+    passed: training.passed && test.passed
+  };
 });
+  
 
   
   return `
@@ -408,7 +441,9 @@ const review = [...groups.values()].map(g => {
     }</p>
     <p>Esiti verificati: ${settled.length}</p>
 
-<p>Gruppi con criteri preliminari superati: ${review.filter(g => g.passed).length}/${review.length}</p>
+
+<p>Gruppi con criteri temporali superati: ${review.filter(g => g.passed).length}/${review.length}</p>
+
 
     <details>
       <summary>📊 Verifica per mercato e fascia</summary>
@@ -425,17 +460,24 @@ ${review.sort((a,b) => b.n-a.n)
 Wilson 95%: ${(100*v83WilsonLower(g.wins,g.n)).toFixed(1)}%<br>
 Scarto reale - stima: ${(100*g.wins/g.n-g.sum/g.n).toFixed(1)} punti<br>
 
-Campione: ${g.n}<br>
+
+Campione totale: ${g.n}<br>
+Screening iniziale: ${g.training.wins}/${g.training.n}<br>
+Test successivo: ${g.test.wins}/${g.test.n}<br>
+Wilson test: ${g.test.lower.toFixed(1)}%<br>
 Controllo: ${g.passed
-  ? "CRITERI PRELIMINARI SUPERATI"
-  : "NON SUFFICIENTE"}<br>
+  ? "CRITERI TEMPORALI SUPERATI"
+  : "VERIFICA NON COMPLETATA O NON SUPERATA"}<br>
+  
   
 Brier: ${(g.error/g.n).toFixed(3)}</p>
 
         `).join("") || "<p>Nessun esito V85 verificato.</p>"}
 
       
-<small>Massimo 20 gruppi per numerosita. Controllo preliminare, non validazione indipendente.</small>
+
+<small>Verifica temporale esplorativa, non garanzia di risultati futuri. Massimo 20 gruppi mostrati.</small>
+
 
     </details>`;
 }
