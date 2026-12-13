@@ -5737,7 +5737,13 @@ if (redBudget) {
   const usage = readV79Usage();
 
   if (
-    redBudget.used >= redBudget.max ||
+    
+redBudget.used >= redBudget.max ||
+(
+  redBudget.shared &&
+  redBudget.shared.used >= redBudget.shared.max
+) ||
+    
     v6SearchMetrics?.guardianStop ||
     (v6SearchMetrics?.requests || 0) >=
       V79_SCAN_LIMIT - 40 ||
@@ -5748,7 +5754,13 @@ if (redBudget) {
     return [];
   }
 
-  redBudget.used++;
+  
+redBudget.used++;
+
+if (redBudget.shared) {
+  redBudget.shared.used++;
+}
+  
 }
     const url = BACKEND +
       "/api/football?fixture=" + id +
@@ -7397,10 +7409,19 @@ if (
   ]);
 }
 
+
+// V84 - SMART REFEREE BUDGET
 const refereeBudget = {
   used: 0,
-  max: 4
+  max: 4,
+  shared: v6SearchMetrics
+    ? (v6SearchMetrics.refereeBudget ||= {
+        used: 0,
+        max: 24
+      })
+    : { used: 0, max: 24 }
 };
+    
 
     const samples = [];
     const seen = new Set();
