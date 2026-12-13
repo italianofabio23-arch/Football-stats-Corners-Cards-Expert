@@ -7981,7 +7981,29 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
     let value;
 
     
-if (period === "FT") {
+
+// V83 - LETTURA GOL REALI
+if (type === "goals") {
+
+  if (period === "FT") {
+
+    value = own
+      ? s.goalsFor
+      : s.goalsAgainst;
+
+  } else {
+
+    const halves = own
+      ? s.goalHalvesFor
+      : s.goalHalvesAgainst;
+
+    value = halves?.[
+      period === "1T" ? 0 : 1
+    ];
+  }
+
+} else if (period === "FT") {
+  
 
   const key = {
     corners: "realCorners",
@@ -8252,6 +8274,82 @@ if (type !== "redCards") {
     }
   }
 
+// V83 - SCANNER ANOMALIE GOL
+for (const period of ["FT", "1T", "2T"]) {
+
+  for (const side of ["Totali", "Casa", "Ospite"]) {
+
+    const lines = side === "Totali"
+      ? (period === "FT"
+          ? [0.5, 1.5, 2.5, 3.5, 4.5]
+          : [0.5, 1.5, 2.5])
+      : (period === "FT"
+          ? [0.5, 1.5, 2.5]
+          : [0.5, 1.5]);
+
+    for (const direction of ["Over", "Under"]) {
+
+      const ordered = [...lines].sort(
+        (a, b) => direction === "Over"
+          ? b - a : a - b
+      );
+
+      for (const line of ordered) {
+
+        const passed = evaluate(
+          "Gol " + side + " " + period +
+          " " + direction + " " + line,
+          s => {
+            const v = getValue(
+              s, "goals", period, side
+            );
+
+            if (v === null) return null;
+
+            return direction === "Over"
+              ? v > line : v < line;
+          }
+        );
+
+        if (
+          passed &&
+          (
+            leagueSamples.length === 0 ||
+            results[results.length - 1]?.leagueConfirmed
+          )
+        ) break;
+      }
+    }
+  }
+
+  for (const both of [true, false]) {
+
+    evaluate(
+      "Gol " + period +
+      (both ? " Goal" : " No Goal"),
+      s => {
+
+        const h = getValue(
+          s, "goals", period, "Casa"
+        );
+
+        const a = getValue(
+          s, "goals", period, "Ospite"
+        );
+
+        if (h === null || a === null) {
+          return null;
+        }
+
+        return both
+          ? h > 0 && a > 0
+          : h === 0 || a === 0;
+      }
+    );
+  }
+}
+
+  
   return results.sort(
     (a, b) => b.frequency - a.frequency
   );
