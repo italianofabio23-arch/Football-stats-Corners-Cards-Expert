@@ -324,7 +324,9 @@ await savePredictionHistory(history);
 }
 
 // V85 - AUDIT PREVISIONI REALI
-function renderV85HistoryAudit() {
+
+function renderV85HistoryAudit(matches = []) {
+  
   const history = loadPredictionHistory();
   const unique = new Map();
 
@@ -392,7 +394,9 @@ g.records.push(x);
 
 
 // V85 - VERIFICA TEMPORALE SU ESITI SUCCESSIVI
-const review = [...groups.values()].map(g => {
+
+const review = [...groups.entries()].map(([key,g]) => {
+  
   const ordered = [...g.records].sort((a,b) =>
     Date.parse(a.date) - Date.parse(b.date) ||
     a.fixtureId - b.fixtureId
@@ -427,14 +431,60 @@ const review = [...groups.values()].map(g => {
   const test = stats(later);
 
   return {
-    ...g, training, test,
+    
+...g, key, training, test,
+    
     passed: training.passed && test.passed
   };
 });
   
 
   
+// V85 - CONFRONTO DELLE PREVISIONI FUTURE
+const byFixture = new Map(matches.map(m => [
+  Number(m.raw?.fixture?.id), m.raw
+]));
+
+const reviewed = new Map(review.map(g => [g.key, g]));
+
+const future = rows.filter(x => {
+  const raw = byFixture.get(x.fixtureId);
+  const kickoff = Date.parse(x.date);
+
+  return x.status === "pending" && raw &&
+    Date.parse(raw.fixture?.date) === kickoff &&
+    kickoff > Date.now() &&
+    ["NS","TIMED","SCHEDULED"].includes(raw.fixture?.status?.short) &&
+    Number(raw.league?.id) === x.leagueId &&
+    Number(raw.league?.season) === x.season &&
+    Number(raw.teams?.home?.id) === x.homeId &&
+    Number(raw.teams?.away?.id) === x.awayId;
+});
+
+const comparable = future.filter(x => {
+  const band = Math.min(9, Math.floor(x.probability/10));
+  const key = [
+    x.leagueId,x.season,x.type,x.line,band
+  ].join("|");
+
+  return reviewed.get(key)?.passed === true;
+});
+
+const coverage = `<div class="market-box">
+  <strong>Controllo previsioni future</strong>
+
+  <p>Previsioni registrate nella scansione: ${future.length}</p>
+
+  <p>Con gruppo storico che supera i criteri temporali: ${comparable.length}</p>
+
+  <small>Conteggio di mercati, non di partite. Screening esplorativo: non certifica la singola previsione.</small>
+</div>`;
+
+
   return `
+  
+${coverage}
+
     <p>Previsioni V85 registrate: ${rows.length}</p>
     <p>In attesa di esito: ${
       rows.filter(x => x.status === "pending").length
@@ -4133,6 +4183,8 @@ const auditV85 = `<details class="market-box">
           ).size}
         </p>
 
+${auditV85}
+
         ${cards}
 
         <small>
@@ -4165,7 +4217,9 @@ resultsContainer.innerHTML =
   </h2>
 
   
-${renderV85HistoryAudit()}
+
+${renderV85HistoryAudit(matches)}
+
 <small>Solo analisi statistica. Validazione in verifica.</small>
 
 
