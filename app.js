@@ -386,6 +386,21 @@ function renderV85HistoryAudit() {
     groups.set(key, g);
   }
 
+// V85 - CONTROLLO PRELIMINARE DELLE COORTI
+const review = [...groups.values()].map(g => {
+  const rate = 100 * g.wins / g.n;
+  const mean = g.sum / g.n;
+  const lower = 100 * v83WilsonLower(g.wins, g.n);
+
+  const passed =
+    g.n >= 50 &&
+    lower >= 75 &&
+    Math.abs(rate - mean) <= 5;
+
+  return { ...g, rate, mean, lower, passed };
+});
+
+  
   return `
     <p>Previsioni V85 registrate: ${rows.length}</p>
     <p>In attesa di esito: ${
@@ -393,10 +408,14 @@ function renderV85HistoryAudit() {
     }</p>
     <p>Esiti verificati: ${settled.length}</p>
 
+<p>Gruppi con criteri preliminari superati: ${review.filter(g => g.passed).length}/${review.length}</p>
+
     <details>
       <summary>📊 Verifica per mercato e fascia</summary>
 
-      ${[...groups.values()].sort((a,b) => b.n-a.n)
+    
+${review.sort((a,b) => b.n-a.n)
+  
         .slice(0,20).map(g => `
           <p>${escapeHtml(g.label)}<br>
           Esiti: ${g.wins}/${g.n}<br>
@@ -405,14 +424,19 @@ function renderV85HistoryAudit() {
           
 Wilson 95%: ${(100*v83WilsonLower(g.wins,g.n)).toFixed(1)}%<br>
 Scarto reale - stima: ${(100*g.wins/g.n-g.sum/g.n).toFixed(1)} punti<br>
-Campione: ${g.n >= 50
-  ? "almeno 50 esiti - da verificare"
-  : "insufficiente (" + g.n + "/50)"}<br>
+
+Campione: ${g.n}<br>
+Controllo: ${g.passed
+  ? "CRITERI PRELIMINARI SUPERATI"
+  : "NON SUFFICIENTE"}<br>
+  
 Brier: ${(g.error/g.n).toFixed(3)}</p>
 
         `).join("") || "<p>Nessun esito V85 verificato.</p>"}
 
-      <small>Massimo 20 gruppi per numerosita. Solo diagnostica.</small>
+      
+<small>Massimo 20 gruppi per numerosita. Controllo preliminare, non validazione indipendente.</small>
+
     </details>`;
 }
 
