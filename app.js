@@ -2363,9 +2363,11 @@ match.realAnomalies.length > 0 ? `
                 a.frequency >= 80 ? "#22c55e" : "#eab308"};
         font-weight:800;
       ">
-        ${a.frequency >= 90 ? "ANOMALIA MOLTO FORTE" :
-          a.frequency >= 80 ? "ANOMALIA FORTE" :
-          "ANOMALIA RILEVATA"}
+        
+${a.leagueConfirmed
+  ? "ANOMALIA CONFERMATA"
+  : "SEGNALE PRELIMINARE"}
+  
       </small>
 
       <div style="
@@ -2886,6 +2888,73 @@ ${[...new Set(upcomingMatches.map(m =>
               🏠 ${a.homeHits}/${a.homeN}
               • ✈️ ${a.awayHits}/${a.awayN}
             </small>
+            
+<div style="
+  margin-top:10px;
+  padding:10px;
+  background:#1e293b;
+  border-radius:10px;
+  border:1px solid ${a.leagueConfirmed
+    ? "#22c55e" : "#eab308"};
+">
+
+  <strong style="color:${a.leagueConfirmed
+    ? "#22c55e" : "#eab308"};">
+    ${a.leagueConfirmed
+      ? "✓ ANOMALIA CONFERMATA"
+      : "⚠ SEGNALE PRELIMINARE"}
+  </strong>
+
+  <br>
+
+  <small>
+    🛡️ ANTI-FALSE V83
+  </small>
+
+  <div style="margin-top:8px;">
+    Frequenza storica: ${a.frequency}%
+  </div>
+
+  <div style="
+    height:9px;
+    background:#334155;
+    border-radius:8px;
+    overflow:hidden;
+    margin-top:4px;
+  ">
+    <div style="
+      width:${a.frequency}%;
+      height:100%;
+      background:#22c55e;
+    "></div>
+  </div>
+
+  <div style="margin-top:8px;">
+    Limite Wilson 95%:
+    ${a.sampleLower95 ?? "N/D"}%
+  </div>
+
+  <div style="
+    height:9px;
+    background:#334155;
+    border-radius:8px;
+    overflow:hidden;
+    margin-top:4px;
+  ">
+    <div style="
+      width:${a.sampleLower95 ?? 0}%;
+      height:100%;
+      background:#38bdf8;
+    "></div>
+  </div>
+
+  <small style="color:#94a3b8;">
+    Frequenze storiche, non probabilità garantite.
+  </small>
+
+</div>
+
+
 <div style="
   margin-top:8px;
   padding:8px;
