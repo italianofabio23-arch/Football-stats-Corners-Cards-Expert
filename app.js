@@ -7925,20 +7925,36 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
 
     let value;
 
-    if (period === "FT") {
-      const key = {
-        corners: "realCorners",
-        yellowCards: "realYellow",
-        redCards: "realRed"
-      }[type];
+    
+if (period === "FT") {
 
-      value = s[key + (own ? "For" : "Against")];
+  const key = {
+    corners: "realCorners",
+    yellowCards: "realYellow",
+    redCards: "realRed"
+  }[type];
 
-    } else {
-      const pair = own ? s.halvesFor : s.halvesAgainst;
+  if (key) {
+    value = s[key + (own ? "For" : "Against")];
+  } else {
+    const extra = own
+      ? s.extraFor
+      : s.extraAgainst;
 
-      value = pair?.[type]?.[period === "1T" ? 0 : 1];
-    }
+    value = extra?.[type];
+  }
+
+} else {
+
+  const pair = own
+    ? s.halvesFor
+    : s.halvesAgainst;
+
+  value = pair?.[type]?.[
+    period === "1T" ? 0 : 1
+  ];
+}
+    
 
     return Number.isInteger(value) && value >= 0
       ? value : null;
