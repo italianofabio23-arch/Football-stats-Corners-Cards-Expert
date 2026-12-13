@@ -6514,19 +6514,51 @@ function parseCornerCardStatistics(
     return [first, second];
   }
 
-  return {
-    halves: {
-      home: {
-        corners: readHalfPair(home, "Corner Kicks"),
-        yellowCards: readHalfPair(home, "Yellow Cards"),
-        redCards: readHalfPair(home, "Red Cards")
-      },
-      away: {
-        corners: readHalfPair(away, "Corner Kicks"),
-        yellowCards: readHalfPair(away, "Yellow Cards"),
-        redCards: readHalfPair(away, "Red Cards")
-      }
+  
+// V83 - MERCATI STATISTICI AVANZATI
+const extraTypes = {
+  shots: "Total Shots",
+  shotsOnTarget: "Shots on Goal",
+  fouls: "Fouls",
+  offsides: "Offsides"
+};
+
+function readExtra(row, teamId, halves = false) {
+  return Object.fromEntries(
+    Object.entries(extraTypes).map(([key, type]) => [
+      key,
+      Number(row?.team?.id) === Number(teamId)
+        ? (
+            halves
+              ? readHalfPair(row, type)
+              : readRealStat(row, "statistics", type)
+          )
+        : null
+    ])
+  );
+}
+
+return {
+  extra: {
+    home: readExtra(home, homeTeamId),
+    away: readExtra(away, awayTeamId)
+  },
+
+  halves: {
+    home: {
+      corners: readHalfPair(home, "Corner Kicks"),
+      yellowCards: readHalfPair(home, "Yellow Cards"),
+      redCards: readHalfPair(home, "Red Cards"),
+      ...readExtra(home, homeTeamId, true)
     },
+    away: {
+      corners: readHalfPair(away, "Corner Kicks"),
+      yellowCards: readHalfPair(away, "Yellow Cards"),
+      redCards: readHalfPair(away, "Red Cards"),
+      ...readExtra(away, awayTeamId, true)
+    }
+  },
+  
     home: {
       corners: homeCorners,
       yellowCards: homeYellow,
