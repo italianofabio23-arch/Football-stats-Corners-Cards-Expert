@@ -9395,11 +9395,17 @@ const refereeName = sourceGame?.fixture?.referee || "";
 const hasCardAnomalies = realAnomalies.some(a =>
   /cartellini|espulsioni/i.test(a.label)
 );
-
+    
+// V83 - SMART REFEREE PRIORITY
 if (
   refereeName.trim() &&
+  (
+    hasCardAnomalies ||
+    getStrategyKey() === "cards"
+  ) &&
   !v6SearchMetrics?.guardianStop
 ) {
+  
 
   try {
 
