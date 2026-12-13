@@ -628,6 +628,12 @@ try {
       for (const item of items) {
 
         if (
+          
+(item.validationVersion === 85 && (
+  Number(game?.league?.id) !== item.leagueId ||
+  Number(game?.league?.season) !== item.season
+)) ||
+          
           Number(game?.teams?.home?.id) !== item.homeId ||
           Number(game?.teams?.away?.id) !== item.awayId ||
           Date.parse(game.fixture.date) !== Date.parse(item.date)
@@ -3753,6 +3759,16 @@ const v80EventPanel = async (title, kind) => {
       source?.teams?.away?.id
     );
 
+const leagueId = Number(source?.league?.id);
+const season = Number(source?.league?.season);
+
+if (![leagueId, season].every(id =>
+  Number.isSafeInteger(id) && id > 0
+)) continue;
+
+if (Date.now() >= kickoff) continue;
+
+    
     if (
       !Number.isSafeInteger(fixtureId) ||
       fixtureId <= 0 ||
@@ -3791,6 +3807,11 @@ const v80EventPanel = async (title, kind) => {
       createdAt: new Date(now).toISOString(),
 
       model: "V81",
+      
+validationVersion: 85,
+leagueId,
+season,
+      
       market: x.key,
 
       rate: x.rate,
@@ -4020,6 +4041,11 @@ const v813EventsDashboard = async () => {
             ⏳ In attesa: ${waiting} |
             Verificati: ${n}
           </p>
+
+<p>Wilson 95% esiti registrati:
+  ${n ? (100*v83WilsonLower(positive,n)).toFixed(1)+"%" : "N/D"}
+</p>
+<small>Limite della frequenza osservata, non probabilita della prossima gara.</small>
 
           <small>
             Esclusi: ${excluded} |
