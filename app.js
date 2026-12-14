@@ -11130,6 +11130,12 @@ function v86CaptureCornerReport(matches) {
       penaltyVar:
         m.refereeAnalysis?.penaltyVar || null,
 
+// V90 - STUDIO DISCIPLINE PROFILES
+penaltyVarAnalysis: m.penaltyVarAnalysis || null,
+refereePeriods: m.refereeAnalysis?.periods || null,
+refereeMoreCards: m.refereeAnalysis?.moreCards || null,
+
+      
       anomalies: (m.realAnomalies || [])
         .filter(a =>
           a.leagueConfirmed === true &&
