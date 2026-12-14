@@ -2989,6 +2989,50 @@ a.leagueConfirmed === true &&
     }));
   });
 
+// V90 - CORNER STUDY FEED
+const study = new Map();
+
+for (const a of studioAnomalies) {
+  if (!study.has(a.fixtureId)) {
+    study.set(a.fixtureId, {
+      fixtureId: a.fixtureId,
+      sport: "football",
+      status: "study",
+      home: a.home,
+      away: a.away,
+      league: a.league || "",
+      date: a.date,
+      markets: []
+    });
+  }
+
+  study.get(a.fixtureId).markets.push({
+    category: /corner/i.test(a.market)
+      ? "corners" : "cards",
+    label: a.market,
+    evidence: "historical",
+    strength: a.strength,
+    homeHits: a.homeHits,
+    awayHits: a.awayHits,
+    homeSamples: a.homeSamples,
+    awaySamples: a.awaySamples,
+    leagueFrequency: a.leagueFrequency,
+    leagueSamples: a.leagueSamples,
+    difference: a.difference,
+    h2hFrequency: a.h2hFrequency,
+    h2hSamples: a.h2hSamples,
+    reason: "Scostamento storico dal campionato; solo studio."
+  });
+}
+
+localStorage.setItem("v90_study_corner", JSON.stringify({
+  version: "V90-STUDY",
+  source: "corner",
+  generatedAt: new Date().toISOString(),
+  matches: [...study.values()]
+}));
+
+  
   localStorage.setItem(
     "v6_studio_corner_anomalies_v1",
     JSON.stringify({
