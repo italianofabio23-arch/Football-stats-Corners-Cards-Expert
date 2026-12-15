@@ -4774,6 +4774,89 @@ window.cornerAiCheckValue = function(input) {
   result.textContent = value >= 5
     ? `🟢 Vantaggio prudente stimato +${value.toFixed(1)}%`
     : `⚠️ Nessun value robusto (${value.toFixed(1)}%)`;
+  // V92.7.5 - CORNER VALIDATED LEDGER
+
+try {
+  const fixture = pick.match.raw?.fixture;
+  const fixtureId = Number(fixture?.id);
+  const now = Date.now();
+
+  if (
+    Number.isSafeInteger(fixtureId) &&
+    fixtureId > 0 &&
+    ["NS", "TIMED", "SCHEDULED"]
+      .includes(fixture?.status?.short) &&
+    Date.parse(fixture.date) > now &&
+    pick.confirmedAnomaly?.leagueConfirmed === true &&
+    stats.enoughData === true &&
+    stats.sample >= 50 &&
+    Number.isFinite(stats.lower95) &&
+    stats.lower95 >= 70 &&
+    stats.lower95 <= 100 &&
+    Number.isFinite(error) &&
+    error <= 10 &&
+    Number.isFinite(value) &&
+    value >= 5 &&
+    quota >= 1.25 &&
+    quota <= 2.30
+  ) {
+
+    const key = "v92_corner_simulation_ledger";
+
+    const ledger = JSON.parse(
+      localStorage.getItem(key) || "[]"
+    );
+
+    if (!Array.isArray(ledger)) {
+      throw new Error("Archivio non valido");
+    }
+
+    const id = [
+      "corner",
+      fixtureId,
+      pick.type,
+      pick.line
+    ].join("|");
+
+    if (!ledger.some(x => x?.id === id)) {
+
+      ledger.push({
+        id,
+        fixtureId,
+        sport: "football",
+        home: pick.match.home,
+        away: pick.match.away,
+        league: pick.match.league,
+        kickoff: fixture.date,
+        type: pick.type,
+        line: pick.line,
+        market: pick.label,
+        odds: quota,
+        reference: stats.lower95,
+        frequency: stats.observedPercent,
+        sampleSize: stats.sample,
+        calibrationScope: stats.scope,
+        expectedValue: value,
+        validated: true,
+        source: "V6 CORNER & CARDS",
+        approvalMode: "simulation",
+        recordedAt: new Date(now).toISOString(),
+        status: "pending",
+        won: null,
+        settledAt: null
+      });
+
+      localStorage.setItem(
+        key, JSON.stringify(ledger)
+      );
+
+      console.log("V92.7.5 Corner registrata");
+    }
+  }
+
+} catch (error) {
+  console.warn("V92 Corner Ledger:", error);
+}
 };
   
   
