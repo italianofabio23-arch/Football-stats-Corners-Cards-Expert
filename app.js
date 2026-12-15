@@ -11088,15 +11088,16 @@ searchBtn.addEventListener("click", () => {
   v86CornerExportBtn.textContent =
     "⏳ IN ATTESA DI ANALISI";
 
-  // V90.11 - EXPORT PROTECTION GUARDIAN
+  // V90.16 - BACKUP SECURITY GUARDIAN
+
 try {
   const key = "v86_studio_referee_feed_v1";
   const raw = localStorage.getItem(key);
 
   if (raw) {
     const old = JSON.parse(raw);
-    const age = Date.now() -
-      Date.parse(old.generatedAt);
+    const now = Date.now();
+    const age = now - Date.parse(old.generatedAt);
 
     const valid =
       old.format === "V86-REFEREE" &&
@@ -11104,30 +11105,27 @@ try {
       age >= 0 && age < 86400000 &&
       Array.isArray(old.matches) &&
       old.matches.some(m =>
-        Date.parse(m.kickoff) > Date.now()
+        m && Date.parse(m.kickoff) > now
       );
 
     if (valid) {
-      localStorage.setItem(
-        key + "_backup",
-        raw
-      );
+      localStorage.setItem(key + "_backup", raw);
 
-      console.log(
-        "V90.11: Backup Corner protetto"
-      );
+      if (localStorage.getItem(key + "_backup") !== raw) {
+        throw new Error("Backup non verificato");
+      }
+
+      console.log("🛡️ V90.16 Backup verificato");
     }
-  }
-} catch (error) {
-  console.warn("V90.11 Backup:", error);
-}
 
-try {
-  localStorage.removeItem(
-    "v86_studio_referee_feed_v1"
-  );
+    localStorage.removeItem(key);
+  }
+
 } catch (error) {
-  console.warn("V90.11 Reset:", error);
+  console.warn("V90.16 Protezione:", error);
+
+  v86CornerExportBtn.textContent =
+    "🟠 REPORT PRECEDENTE CONSERVATO";
 }
 
 }, true);
