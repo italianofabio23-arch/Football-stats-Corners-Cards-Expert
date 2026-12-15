@@ -11088,13 +11088,47 @@ searchBtn.addEventListener("click", () => {
   v86CornerExportBtn.textContent =
     "⏳ IN ATTESA DI ANALISI";
 
-  try {
-    localStorage.removeItem(
-      "v86_studio_referee_feed_v1"
-    );
-  } catch (error) {
-    console.warn("V86 Sync Reset:", error);
+  // V90.11 - EXPORT PROTECTION GUARDIAN
+try {
+  const key = "v86_studio_referee_feed_v1";
+  const raw = localStorage.getItem(key);
+
+  if (raw) {
+    const old = JSON.parse(raw);
+    const age = Date.now() -
+      Date.parse(old.generatedAt);
+
+    const valid =
+      old.format === "V86-REFEREE" &&
+      old.source === "V6 CORNER & CARDS" &&
+      age >= 0 && age < 86400000 &&
+      Array.isArray(old.matches) &&
+      old.matches.some(m =>
+        Date.parse(m.kickoff) > Date.now()
+      );
+
+    if (valid) {
+      localStorage.setItem(
+        key + "_backup",
+        raw
+      );
+
+      console.log(
+        "V90.11: Backup Corner protetto"
+      );
+    }
   }
+} catch (error) {
+  console.warn("V90.11 Backup:", error);
+}
+
+try {
+  localStorage.removeItem(
+    "v86_studio_referee_feed_v1"
+  );
+} catch (error) {
+  console.warn("V90.11 Reset:", error);
+}
 
 }, true);
 
