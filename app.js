@@ -9001,9 +9001,70 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
   const away = (awayProfile?.anomalySamples || [])
     .filter(s => s.isHome === false);
 
-  if (home.length < 8 || away.length < 8) return [];
-
+    // V85.1 - CORNER TOTAL DIAGNOSTIC
   const results = [];
+
+  const used = new Set(
+    [...home, ...away].map(s => s.fixtureId)
+  );
+
+  const reference = leagueSamples.filter(
+    s => !used.has(s.fixtureId)
+  );
+
+  results.cornerTotalDiagnostic = [];
+
+  for (const line of [
+    7.5, 8.5, 9.5, 10.5, 11.5, 12.5
+  ]) {
+
+    for (const direction of ["Over", "Under"]) {
+
+      const test = s => {
+        const v = getValue(
+          s, "corners", "FT", "Totali"
+        );
+
+        if (v === null) return null;
+
+        return direction === "Over"
+          ? v > line : v < line;
+      };
+
+      const h = rate(home, test);
+      const a = rate(away, test);
+      const l = rate(reference, test);
+
+      const minimum = Math.min(h.rate, a.rate);
+
+      const gap = l.n >= 25
+        ? (minimum - l.rate) * 100 : null;
+
+      const reason =
+        h.n < 8 || a.n < 8
+          ? "Campione squadre insufficiente"
+          : minimum < 0.75
+            ? "Frequenza inferiore al 75%"
+            : l.n < 25
+              ? "Riferimento campionato insufficiente"
+              : minimum - l.rate < 0.15
+                ? "Scostamento inferiore a 15 punti"
+                : "Criteri storici superati";
+
+      results.cornerTotalDiagnostic.push({
+        line,
+        direction,
+        home: h,
+        away: a,
+        league: l,
+        gap,
+        reason
+      });
+    }
+  }
+
+  if (home.length < 8 || away.length < 8)
+    return results;
 
   function getValue(s, type, period, side) {
     if (side === "Totali") {
