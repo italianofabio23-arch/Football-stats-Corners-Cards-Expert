@@ -503,7 +503,12 @@ const comparable = future.filter(x => {
 
   return reviewed.get(key)?.passed === true;
 });
-
+// V87.4 - SEGNALI VALIDATI DAL CONTROLLO TEMPORALE
+window.v87ValidatedCorner = new Set(
+  comparable.map(x =>
+    [x.fixtureId, x.type, x.line, x.probability].join("|")
+  )
+);
 const coverage = `<div class="market-box">
   <strong>Controllo previsioni future</strong>
 
