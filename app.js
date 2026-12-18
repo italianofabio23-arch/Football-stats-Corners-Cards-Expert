@@ -12387,3 +12387,98 @@ if (document.readyState === "loading") {
 } else {
   mountV87TechnicalControls();
 }
+// V87.3 - MERCATI VISIBILI DA 70%
+function v87CornerPublicMarkets(match) {
+  const p = match.cornerCardPrediction;
+  const markets = new Map();
+
+  function add(type, title, direction, line, percent,
+               source, confidence = null) {
+    if (
+      !Number.isFinite(line) ||
+      !Number.isFinite(percent) ||
+      percent < 70 || percent > 100 ||
+      !["Over", "Under"].includes(direction)
+    ) return;
+
+    const key = [type, direction, line].join("|");
+
+    if (!markets.has(key)) {
+      markets.set(key, {
+        type, direction, line, percent,
+        label: title + " " + direction + " " + line,
+        source, confidence
+      });
+    }
+  }
+
+  const titles = {
+    corner: "Corner totali",
+    "corner-1t": "Corner 1° tempo",
+    cards: "Cartellini totali",
+    "cards-home": "Cartellini " + match.home,
+    "cards-away": "Cartellini " + match.away
+  };
+
+  if (p?.sampleSize >= 8) {
+    const models = [
+      ["corner", p.corners?.markets?.markets],
+      ["cards", p.yellowCards?.markets?.markets],
+      ["cards-home", p.yellowCards?.homeMarkets?.markets],
+      ["cards-away", p.yellowCards?.awayMarkets?.markets]
+    ];
+
+    for (const [type, list] of models) {
+      const confidence = type === "corner" || type === "cards"
+        ? match.cornerCardConfidence?.[type]
+        : calculateCornerCardConfidence(p, type);
+
+      for (const m of list || []) {
+        add(type, titles[type], "Over",
+            m.line, m.percent, "stima", confidence);
+      }
+    }
+  }
+
+  const history = [
+    ["corner", match.realAnomalies?.cornerTotalDiagnostic],
+    ["corner-1t", match.realAnomalies?.cornerFirstHalfDiagnostic]
+  ];
+
+  for (const [type, list] of history) {
+    for (const d of list || []) {
+      if (!(d.home?.n >= 8 && d.away?.n >= 8)) continue;
+
+      const percent = Math.floor(
+        100 * Math.min(d.home.rate, d.away.rate) + 1e-8
+      );
+
+      add(type, titles[type], d.direction,
+          d.line, percent, "storico");
+    }
+  }
+
+  for (const a of match.realAnomalies || []) {
+    const m = String(a.label || "").match(
+      /^Cartellini gialli (Totali|Casa|Ospite) FT (Over|Under) (\d+(?:\.\d+)?)$/
+    );
+
+    if (!m || !(a.homeN >= 8 && a.awayN >= 8)) continue;
+
+    const type = {
+      Totali: "cards",
+      Casa: "cards-home",
+      Ospite: "cards-away"
+    }[m[1]];
+
+    add(type, titles[type], m[2], Number(m[3]),
+        a.frequency, "storico");
+  }
+
+  const order = Object.keys(titles);
+
+  return [...markets.values()].sort((a, b) =>
+    order.indexOf(a.type) - order.indexOf(b.type) ||
+    b.percent - a.percent || a.line - b.line
+  );
+}
