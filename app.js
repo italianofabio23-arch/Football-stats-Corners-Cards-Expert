@@ -9808,11 +9808,11 @@ const awayFixtures = awayHistory.slice(0, 20);
 
 const homeAnomalyFixtures = homeHistory.filter(
   game => Number(game?.teams?.home?.id) === homeTeamId
-).slice(0, 10);
+).slice(0, 15);
 
 const awayAnomalyFixtures = awayHistory.filter(
   game => Number(game?.teams?.away?.id) === awayTeamId
-).slice(0, 10);
+).slice(0, 15);
 // V81 - EXTENDED EVENT HISTORY
 
 const eventVenueHistory = (
