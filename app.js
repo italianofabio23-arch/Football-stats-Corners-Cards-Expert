@@ -9095,6 +9095,19 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
         home: h,
         away: a,
         league: l,
+                homeLast5: rate(
+          home.filter(s => test(s) !== null).slice(0, 5), test
+        ),
+        awayLast5: rate(
+          away.filter(s => test(s) !== null).slice(0, 5), test
+        ),
+        homeLast10: rate(
+          home.filter(s => test(s) !== null).slice(0, 10), test
+        ),
+        awayLast10: rate(
+          away.filter(s => test(s) !== null).slice(0, 10), test
+        ),
+        h2h: rate(h2hSamples, test),
         gap,
         reason
       });
