@@ -4450,7 +4450,30 @@ await v813EventsDashboard() +
   
 anomalyMatches.map(renderMatchCard).join("") +
 "</details>";
-  
+    // V87.4 - MOSTRA SOLO RISULTATI CLEAN
+  try {
+    const cleanHTML = renderV87CornerClean(matches);
+    const panel = document.getElementById("v87TechnicalControls");
+
+    if (panel) {
+      let technical = document.getElementById("v87TechnicalResults");
+
+      if (!technical) {
+        technical = document.createElement("div");
+        technical.id = "v87TechnicalResults";
+        panel.append(technical);
+      }
+
+      technical.replaceChildren(
+        ...Array.from(resultsContainer.childNodes)
+      );
+
+      resultsContainer.innerHTML = cleanHTML;
+      panel.open = false;
+    }
+  } catch (error) {
+    console.warn("Visualizzazione Clean V87:", error);
+  }
   
   // V6 STUDIO TV - Esporta corner e cartellini
   try {
