@@ -9691,8 +9691,8 @@ function countVenue(history, teamId, side) {
 const needsRecovery =
   homeHistory.length < 20 ||
   awayHistory.length < 20 ||
-  countVenue(homeHistory, homeTeamId, "home") < 10 ||
-  countVenue(awayHistory, awayTeamId, "away") < 10;
+countVenue(homeHistory, homeTeamId, "home") < 15 ||
+countVenue(awayHistory, awayTeamId, "away") < 15;
     
 
 const leagueId = Number(sourceGame?.league?.id);
