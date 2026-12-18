@@ -10236,7 +10236,10 @@ const playerAdvancedCandidates = [
     
     let realAnomalies = buildRealAnomalies(
   homeAnomalyProfile,
-  awayAnomalyProfile
+  awayAnomalyProfile,
+  [],
+  [],
+  expertMode
 );
     // V81 - EXTENDED RED CARD HISTORY
 
@@ -10328,7 +10331,13 @@ const redCardCandidate =
   redHome.sufficientData === true &&
   redAway.sufficientData === true;
 let redCardLeague = null;
-if (realAnomalies.length > 0 || redCardCandidate) {
+if (
+  realAnomalies.length > 0 ||
+  redCardCandidate ||
+  realAnomalies.cornerTotalDiagnostic?.some(d =>
+    d.home?.n >= 8 && d.away?.n >= 8
+  )
+) {
 
   try {
 
@@ -10339,10 +10348,13 @@ if (realAnomalies.length > 0 || redCardCandidate) {
     redCardLeague = buildRedCardDetector({
       samples: leagueSamples
     });
-        realAnomalies = buildRealAnomalies(
+
+    realAnomalies = buildRealAnomalies(
       homeAnomalyProfile,
       awayAnomalyProfile,
-      leagueSamples
+      leagueSamples,
+      [],
+      expertMode
     );
 
     if (realAnomalies.some(a =>
@@ -10361,7 +10373,8 @@ if (realAnomalies.length > 0 || redCardCandidate) {
           homeAnomalyProfile,
           awayAnomalyProfile,
           leagueSamples,
-          h2hSamples
+          h2hSamples,
+          expertMode
         );
 
       } catch (error) {
