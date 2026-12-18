@@ -9108,7 +9108,7 @@ function v83GoalSample(game, teamId) {
 }
 
     
-function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSamples = []) {
+function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSamples = [], expertMode = true) {
 
   const home = (homeProfile?.anomalySamples || [])
     .filter(s => s.isHome === true);
