@@ -4314,7 +4314,7 @@ ${renderV85HistoryAudit(matches)}
   <summary>🔬 Anomalie storiche - solo studio</summary>` +
 anomalyScannerHTML +
 "</details>" +
-  
+  renderCornerTotalDiagnosticV851(matches) +
 
 `<details class="market-box">
   <summary>🟥 Espulsioni, rigori e VAR - studio storico</summary>` +
