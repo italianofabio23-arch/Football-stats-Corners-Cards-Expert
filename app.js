@@ -11900,3 +11900,123 @@ v824Btn.onclick = async () => {
     renderV79ApiInfo();
   }
 };
+// V85.1 - CORNER TOTAL EXPERT UI
+
+function renderCornerTotalDiagnosticV851(matches) {
+
+  const fmt = s => s?.n
+    ? Math.round(100 * s.rate) + "% (" +
+      s.hits + "/" + s.n + ")"
+    : "N/D (0)";
+
+  const cards = matches.map(m => {
+
+    const rows =
+      m.realAnomalies?.cornerTotalDiagnostic || [];
+
+    const shown = new Set(
+      (m.realAnomalies || [])
+        .filter(a =>
+          a.leagueConfirmed === true &&
+          a.leagueN >= 25 &&
+          a.homeN >= 8 &&
+          a.awayN >= 8 &&
+          a.frequency >= 75 &&
+          a.leagueGap >= 15
+        )
+        .map(a => a.label)
+    );
+
+    return `
+      <details class="market-box">
+
+        <summary>
+          ${escapeHtml(m.home)} -
+          ${escapeHtml(m.away)}
+        </summary>
+
+        ${rows.length ? rows.map(d => {
+
+          const label =
+            "Corner Totali FT " +
+            d.direction + " " + d.line;
+
+          const passed =
+            d.reason === "Criteri storici superati";
+
+          return `
+            <div style="
+              padding:10px;
+              border-bottom:1px solid #334155;
+            ">
+
+              <strong>
+                ${d.direction} ${d.line}
+              </strong>
+
+              <br>
+
+              Casa: ${fmt(d.home)}
+              | Ospite: ${fmt(d.away)}
+
+              <br>
+
+              Campionato: ${fmt(d.league)}
+
+              <br>
+
+              Scostamento:
+              ${d.gap === null
+                ? "N/D"
+                : d.gap.toFixed(1) + " punti"}
+
+              <br>
+
+              <span style="
+                color:${passed
+                  ? "#22c55e" : "#eab308"};
+              ">
+                ${escapeHtml(d.reason)}
+              </span>
+
+              <br>
+
+              <small>
+                ${shown.has(label)
+                  ? "Presente nello scanner"
+                  : passed
+                    ? "Solo diagnostica; non selezionato dallo scanner"
+                    : "Non selezionato"}
+              </small>
+
+            </div>`;
+
+        }).join("") :
+          "<p>Diagnostica non disponibile per questa partita.</p>"}
+
+      </details>`;
+
+  }).join("");
+
+  return `
+    <details class="market-box">
+
+      <summary style="
+        color:#38bdf8;
+        font-weight:bold;
+      ">
+        🚩 CORNER TOTAL EXPERT V85.1
+      </summary>
+
+      <p>Over e Under FT: tutte le 12 soglie/direzioni.</p>
+
+      ${cards || "<p>Nessuna partita analizzata.</p>"}
+
+      <small>
+        Solo studio: frequenze storiche,
+        non probabilità validate.
+        La soglia 12.5 è solo diagnostica.
+      </small>
+
+    </details>`;
+}
