@@ -11934,7 +11934,18 @@ function renderCornerTotalDiagnosticV851(matches) {
           ${escapeHtml(m.home)} -
           ${escapeHtml(m.away)}
         </summary>
-
+<p style="font-size:13px;color:#94a3b8;">
+  Storico casa:
+  ${m.anomalyDebug?.homeFound ?? "N/D"} trovate,
+  ${rows[0]?.home?.n ?? "N/D"} valide corner
+  <br>
+  Storico ospite:
+  ${m.anomalyDebug?.awayFound ?? "N/D"} trovate,
+  ${rows[0]?.away?.n ?? "N/D"} valide corner
+  <br>
+  Campionato indipendente:
+  ${rows[0]?.league?.n ?? "N/D"} valide corner
+</p>
         ${rows.length ? rows.map(d => {
 
           const label =
