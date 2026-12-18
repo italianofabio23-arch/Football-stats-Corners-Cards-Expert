@@ -4401,7 +4401,7 @@ ${renderV85HistoryAudit(matches)}
 anomalyScannerHTML +
 "</details>" +
   renderCornerTotalDiagnosticV851(matches) +
-
+  await renderCornerTotalBacktestV856() +
 `<details class="market-box">
   <summary>🟥 Espulsioni, rigori e VAR - studio storico</summary>` +
   
