@@ -12207,3 +12207,108 @@ function renderCornerTotalDiagnosticV851(matches) {
 
     </details>`;
 }
+// V85.6 - CORNER TOTAL BACKTESTING
+async function renderCornerTotalBacktestV856() {
+  try {
+    const archive = await window.V813Events.read();
+    const unique = new Map();
+
+    for (const x of archive) {
+      if (
+        x?.model !== "V856-CORNER-FT" ||
+        x.source !== "corner-total-diagnostic" ||
+        !Number.isSafeInteger(x.fixtureId) ||
+        x.fixtureId <= 0 ||
+        !(Date.parse(x.createdAt) < Date.parse(x.date)) ||
+        !Array.isArray(x.diagnostics) ||
+        x.diagnostics.length !== 12
+      ) continue;
+
+      const old = unique.get(x.fixtureId);
+      if (!old || Date.parse(x.createdAt) <
+          Date.parse(old.createdAt)) {
+        unique.set(x.fixtureId, x);
+      }
+    }
+
+    const rows = [...unique.values()];
+    const settled = rows.filter(x =>
+      x.status === "settled" &&
+      x.resultSource === "V85-verified-corner-history" &&
+      Number.isInteger(x.result) && x.result >= 0 &&
+      Date.parse(x.settledAt) > Date.parse(x.date) &&
+      Date.parse(x.settledAt) <= Date.now()
+    );
+
+    const pending = rows.filter(x =>
+      x.status === "pending"
+    ).length;
+
+    const score = data => {
+      const n = data.length;
+      const hits = data.filter(x => x.hit).length;
+      return n
+        ? Math.round(100 * hits / n) + "% (" +
+          hits + "/" + n + ")"
+        : "N/D (0)";
+    };
+
+    const cards = [];
+    for (const line of [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]) {
+      for (const direction of ["Over", "Under"]) {
+        const data = settled.flatMap(x => {
+          const d = x.diagnostics.find(d =>
+            d.line === line && d.direction === direction
+          );
+
+          if (!d) return [];
+
+          return [{
+            d,
+            hit: direction === "Over"
+              ? x.result > line : x.result < line
+          }];
+        });
+
+        const passed = data.filter(x =>
+          x.d.reason === "Criteri storici superati"
+        );
+
+        const recent = data.filter(x =>
+          x.d.homeLast5?.n === 5 &&
+          x.d.awayLast5?.n === 5 &&
+          x.d.homeLast5.hits >= 4 &&
+          x.d.awayLast5.hits >= 4
+        );
+
+        cards.push(`
+          <div style="padding:8px;border-top:1px solid #334155;">
+            <strong>${direction} ${line}</strong><br>
+            Tutte: ${score(data)}<br>
+            Criteri diagnostici: ${score(passed)}<br>
+            Forma recente: ${score(recent)}
+          </div>`);
+      }
+    }
+
+    return `
+      <details class="market-box">
+        <summary style="color:#38bdf8;font-weight:bold;">
+          📊 CORNER TOTAL BACKTESTING V85.6
+        </summary>
+        <p>Partite archiviate: ${rows.length}<br>
+           Esiti verificati: ${settled.length}<br>
+           In attesa: ${pending}</p>
+        ${cards.join("")}
+        <small>
+          Criteri diagnostici: regole storiche V85.5.
+          Forma recente: almeno 4/5 per entrambe.
+          Gruppi di studio anche sovrapposti.
+          Percentuali osservate, non probabilita validate.
+        </small>
+      </details>`;
+  } catch (error) {
+    console.warn("Backtesting Corner FT:", error);
+    return '<p>Archivio Corner FT non leggibile.</p>';
+  }
+}
