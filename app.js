@@ -321,6 +321,40 @@ if (existingIndex === -1 && Date.now() < kickoff) {
 }
 
 await savePredictionHistory(history);
+    // V85.6 - ARCHIVIO PRE-MATCH CORNER TOTALI
+  const cornerRows =
+    match.realAnomalies?.cornerTotalDiagnostic || [];
+
+  if (
+    cornerRows.length === 12 &&
+    cornerRows.every(d =>
+      d.home?.n >= 8 &&
+      d.away?.n >= 8 &&
+      d.league?.n >= 25
+    )
+  ) {
+    try {
+      await window.V813Events.update(current => {
+        const id = "V856-CORNER-FT-" + fixtureId;
+        if (
+          Date.now() >= kickoff ||
+          current.some(x => x.id === id)
+        ) return current;
+
+        return [...current, {
+          ...baseData,
+          id,
+          model: "V856-CORNER-FT",
+          source: "corner-total-diagnostic",
+          createdAt: new Date().toISOString(),
+          diagnostics: cornerRows,
+          result: null
+        }];
+      });
+    } catch (error) {
+      console.warn("Archivio Corner FT V85.6:", error);
+    }
+  }
 }
 
 // V85 - AUDIT PREVISIONI REALI
