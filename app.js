@@ -1024,6 +1024,58 @@ if (item.validationVersion === 85 && (
   }
 
   const saved = loadPredictionHistory();
+    // V85.6 - ESITI REALI CORNER TOTALI
+  try {
+    const key = x => [
+      x.fixtureId, x.leagueId, x.season,
+      x.homeId, x.awayId, Date.parse(x.date)
+    ].join("|");
+
+    const totals = new Map();
+
+    for (const x of saved) {
+      if (
+        x.type !== "corner" ||
+        x.source !== "prematch-model" ||
+        x.validationVersion !== 85 ||
+        x.status !== "settled" ||
+        !Number.isInteger(x.result) ||
+        x.result < 0 ||
+        !(Date.parse(x.createdAt) < Date.parse(x.date)) ||
+        !(Date.parse(x.settledAt) > Date.parse(x.date)) ||
+        !(Date.parse(x.settledAt) <= Date.now())
+      ) continue;
+
+      const k = key(x);
+      if (!totals.has(k)) totals.set(k, new Set());
+      totals.get(k).add(x.result);
+    }
+
+    if (totals.size) {
+      await window.V813Events.update(current =>
+        current.map(x => {
+          const values = totals.get(key(x));
+
+          if (
+            x.model !== "V856-CORNER-FT" ||
+            x.status !== "pending" ||
+            !(Date.parse(x.createdAt) < Date.parse(x.date)) ||
+            values?.size !== 1
+          ) return x;
+
+          return {
+            ...x,
+            result: [...values][0],
+            status: "settled",
+            settledAt: new Date().toISOString(),
+            resultSource: "V85-verified-corner-history"
+          };
+        })
+      );
+    }
+  } catch (error) {
+    console.warn("Esiti Corner FT V85.6:", error);
+    }
   d.saved = saved.filter(x =>
     updates.has(x.id) && x.status === "settled").length;
   d.verified = saved.filter(x =>
