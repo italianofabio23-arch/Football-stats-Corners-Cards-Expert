@@ -12482,3 +12482,132 @@ function v87CornerPublicMarkets(match) {
     b.percent - a.percent || a.line - b.line
   );
 }
+// V87.4 - CONTROLLO STATISTICO CONDIVISO
+function v83WilsonLower(hits, total) {
+  if (!Number.isInteger(hits) ||
+      !Number.isInteger(total) ||
+      total <= 0 || hits < 0 || hits > total) return 0;
+
+  const z = 1.96;
+  const p = hits / total;
+  const z2 = z * z;
+  const denominator = 1 + z2 / total;
+  const center = p + z2 / (2 * total);
+  const margin = z * Math.sqrt(
+    p * (1 - p) / total + z2 / (4 * total * total)
+  );
+
+  return Math.max(0, Math.min(1,
+    (center - margin) / denominator
+  ));
+}
+
+// V87.4 - RISULTATI CLEAN EDITION
+function renderV87CornerClean(matches) {
+  const approved = [];
+  const proposed = [];
+  const seen = new Set();
+  const validated = window.v87ValidatedCorner || new Set();
+
+  const flags = {
+    Italy: "🇮🇹", England: "🇬🇧", Scotland: "🇬🇧",
+    Spain: "🇪🇸", Germany: "🇩🇪", France: "🇫🇷",
+    Netherlands: "🇳🇱", Portugal: "🇵🇹", Turkey: "🇹🇷",
+    Brazil: "🇧🇷", Norway: "🇳🇴", Sweden: "🇸🇪",
+    "Czech Republic": "🇨🇿", Denmark: "🇩🇰", Belgium: "🇧🇪"
+  };
+
+  function card(m, items, green) {
+    const raw = m.raw || m;
+    const color = green ? "#22c55e" : "#fbbf24";
+
+    return `
+      <article class="match-card" style="margin-top:8px;">
+        <small style="color:#94a3b8;">
+          ${flags[raw.league?.country] || "🏆"}
+          ${escapeHtml(m.league || "")}
+          · ${escapeHtml(formatMatchDate(raw.fixture?.date || m.date))}
+        </small>
+
+        <div class="teams" style="margin:8px 0;">
+          ${escapeHtml(m.home)} – ${escapeHtml(m.away)}
+        </div>
+
+        ${items.map(x => `
+          <div style="display:flex;align-items:center;
+             justify-content:space-between;gap:8px;
+             padding:8px 0;border-top:1px solid #334155;">
+            <div>
+              ${escapeHtml(x.label)}
+              <small style="display:block;color:#94a3b8;">
+                ${x.source === "stima" ? "Stima" : "Frequenza storica"}
+              </small>
+            </div>
+            <strong style="color:${color};font-size:20px;">
+              ${Math.floor(x.percent)}%
+            </strong>
+          </div>`).join("")}
+      </article>`;
+  }
+
+  for (const m of matches || []) {
+    const raw = m.raw || m;
+    const id = Number(raw.fixture?.id);
+
+    if (
+      !Number.isSafeInteger(id) || id <= 0 || seen.has(id) ||
+      !(Date.parse(raw.fixture?.date) > Date.now()) ||
+      !["NS", "TIMED", "SCHEDULED"].includes(raw.fixture?.status?.short)
+    ) continue;
+
+    seen.add(id);
+    const yes = [];
+    const study = [];
+
+    for (const x of v87CornerPublicMarkets(m)) {
+      const key = [id, x.type, x.line, x.percent].join("|");
+
+      let ok = false;
+
+      if (
+        x.source === "stima" && x.direction === "Over" &&
+        validated.has(key)
+      ) {
+        try {
+          ok = evaluateAntiFalseTop(
+            x.type, x.line, x.percent,
+            x.confidence, m.league || ""
+          ).isTop === true;
+        } catch (error) {
+          console.warn("Controllo V87:", error);
+        }
+      }
+
+      (ok ? yes : study).push(x);
+    }
+
+    if (yes.length) approved.push(card(m, yes, true));
+    if (study.length) proposed.push(card(m, study, false));
+  }
+
+  return `
+    <div style="grid-column:1/-1;">
+      <div class="market-box" style="border-color:#22c55e;">
+        <strong style="color:#22c55e;">
+          🟢 APPROVATE DAL SISTEMA (${approved.length})
+        </strong>
+        ${approved.join("") ||
+          "<p>Nessun segnale supera tutti i controlli.</p>"}
+        <small>Controlli statistici, non garanzia di esito.</small>
+      </div>
+
+      <h3>Partite proposte (${proposed.length})</h3>
+
+      <small style="color:#94a3b8;">
+        Da studiare · Frequenze e stime ≥70%
+      </small>
+
+      ${proposed.join("") ||
+        "<p>Nessun mercato disponibile con i criteri richiesti.</p>"}
+    </div>`;
+        }
