@@ -9013,7 +9013,45 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
   );
 
   results.cornerTotalDiagnostic = [];
+  // V85.4 - CORNER TOTAL HISTORY SUMMARY
+  function summarizeCorners(samples) {
+    const valid = samples.filter(s =>
+      Number.isInteger(s.realCornersFor) &&
+      s.realCornersFor >= 0 &&
+      Number.isInteger(s.realCornersAgainst) &&
+      s.realCornersAgainst >= 0
+    );
 
+    const mean = (rows, getter) => rows.length
+      ? rows.reduce((sum, s) => sum + getter(s), 0) /
+        rows.length
+      : null;
+
+    const total = s =>
+      s.realCornersFor + s.realCornersAgainst;
+
+    return {
+      n: valid.length,
+      for: mean(valid, s => s.realCornersFor),
+      against: mean(valid, s => s.realCornersAgainst),
+      total: mean(valid, total),
+      last5: {
+        n: valid.slice(0, 5).length,
+        total: mean(valid.slice(0, 5), total)
+      },
+      last10: {
+        n: valid.slice(0, 10).length,
+        total: mean(valid.slice(0, 10), total)
+      }
+    };
+  }
+
+  results.cornerTotalSummary = {
+    home: summarizeCorners(home),
+    away: summarizeCorners(away),
+    league: summarizeCorners(reference),
+    h2h: summarizeCorners(h2hSamples)
+  };
   for (const line of [
     7.5, 8.5, 9.5, 10.5, 11.5, 12.5
   ]) {
