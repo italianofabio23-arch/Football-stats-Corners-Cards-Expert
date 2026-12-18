@@ -11984,6 +11984,39 @@ function renderCornerTotalDiagnosticV851(matches) {
   Campionato indipendente:
   ${rows[0]?.league?.n ?? "N/D"} valide corner
 </p>
+        ${(() => {
+          const s = m.realAnomalies?.cornerTotalSummary;
+          if (!s) return "";
+
+          const avg = v => Number.isFinite(v)
+            ? v.toFixed(1) : "N/D";
+
+          const team = (label, x) => `
+            <p>
+              <strong>${label} (${x?.n ?? 0})</strong><br>
+              Fatti: ${avg(x?.for)} | Subiti: ${avg(x?.against)}<br>
+              Totali: ${avg(x?.total)}<br>
+              Ultime 5 valide: ${avg(x?.last5?.total)}
+              (n=${x?.last5?.n ?? 0})<br>
+              Ultime 10 valide: ${avg(x?.last10?.total)}
+              (n=${x?.last10?.n ?? 0})
+            </p>`;
+
+          return `
+            <div style="padding:10px;border:1px solid #334155;
+                 border-radius:12px;margin:10px 0;">
+              <strong style="color:#38bdf8;">
+                📊 MEDIE CORNER FT V85.4
+              </strong>
+              ${team("Casa", s.home)}
+              ${team("Ospite", s.away)}
+              <p>Campionato: ${avg(s.league?.total)}
+                 (n=${s.league?.n ?? 0})<br>
+                 Scontri diretti: ${avg(s.h2h?.total)}
+                 (n=${s.h2h?.n ?? 0})</p>
+              <small>Medie storiche, non previsioni.</small>
+            </div>`;
+        })()}
         ${rows.length ? rows.map(d => {
 
           const label =
