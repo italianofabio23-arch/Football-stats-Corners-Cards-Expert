@@ -12312,3 +12312,54 @@ async function renderCornerTotalBacktestV856() {
     return '<p>Archivio Corner FT non leggibile.</p>';
   }
 }
+// V87.2 - AREA TECNICA COMPATTA
+function mountV87TechnicalControls() {
+  if (document.getElementById("v87TechnicalControls")) return;
+
+  const panel = document.createElement("details");
+  panel.id = "v87TechnicalControls";
+  panel.className = "market-box";
+  panel.style.marginTop = "16px";
+
+  const heading = document.createElement("summary");
+  heading.textContent = "⚙️ Area tecnica";
+  panel.append(heading);
+
+  const items = [
+    document.getElementById("v6BackupExport")?.parentElement,
+    document.getElementById("v6BackupImport")?.parentElement,
+    document.getElementById("v76StorageStatus"),
+    document.getElementById("v79ApiInfo"),
+    v815Btn, v815Out,
+    v816Btn, v816Out,
+    v819Btn, v819Out,
+    v824Btn, v824Out,
+    document.getElementById("v814BacktestPanel"),
+    v86CornerExportBtn
+  ];
+
+  for (const item of items) {
+    if (item) panel.append(item);
+  }
+
+  resultsContainer.after(panel);
+
+  const title = resultsInfo.previousElementSibling;
+  if (title?.tagName === "H2") title.textContent = "Risultati";
+
+  for (const value of ["PL", "CH", "SC1"]) {
+    const flag = document.querySelector(
+      '.v87-leagues input[value="' + value + '"] + span'
+    );
+    if (flag) flag.textContent = "🇬🇧";
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded", mountV87TechnicalControls,
+    { once: true }
+  );
+} else {
+  mountV87TechnicalControls();
+}
