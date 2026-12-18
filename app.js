@@ -9199,7 +9199,31 @@ function buildRealAnomalies(homeProfile, awayProfile, leagueSamples = [], h2hSam
       });
     }
   }
+  // V87.3 - CORNER TOTALI PRIMO TEMPO
+  results.cornerFirstHalfDiagnostic = [];
 
+  for (const line of [3.5, 4.5, 5.5, 6.5]) {
+    for (const direction of ["Over", "Under"]) {
+      const test = s => {
+        const value = getValue(
+          s, "corners", "1T", "Totali"
+        );
+
+        if (value === null) return null;
+
+        return direction === "Over"
+          ? value > line : value < line;
+      };
+
+      results.cornerFirstHalfDiagnostic.push({
+        line,
+        direction,
+        home: rate(home, test),
+        away: rate(away, test),
+        league: rate(reference, test)
+      });
+    }
+  }
   if (home.length < 8 || away.length < 8)
     return results;
 
