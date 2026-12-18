@@ -9449,7 +9449,48 @@ sampleLower95: Math.floor(
     return true;
     }
 
-  
+  // V87.5 - MOTORE CORNER CLEAN
+if (!expertMode) {
+  const groups = [
+    ["corners", "Corner", "FT", "Totali",
+      [7.5, 8.5, 9.5, 10.5, 11.5]],
+    ["corners", "Corner", "1T", "Totali",
+      [3.5, 4.5, 5.5, 6.5]],
+    ["yellowCards", "Cartellini gialli", "FT", "Totali",
+      [3.5, 4.5, 5.5, 6.5, 7.5]],
+    ["yellowCards", "Cartellini gialli", "FT", "Casa",
+      [1.5, 2.5, 3.5, 4.5]],
+    ["yellowCards", "Cartellini gialli", "FT", "Ospite",
+      [1.5, 2.5, 3.5, 4.5]]
+  ];
+
+  for (const [type, name, period, side, lines] of groups) {
+    for (const direction of ["Over", "Under"]) {
+      const ordered = [...lines].sort((a, b) =>
+        direction === "Over" ? b - a : a - b
+      );
+
+      for (const line of ordered) {
+        const passed = evaluate(
+          name + " " + side + " " + period +
+          " " + direction + " " + line,
+          sample => {
+            const value = getValue(sample, type, period, side);
+            if (value === null) return null;
+            return direction === "Over" ? value > line : value < line;
+          }
+        );
+
+        if (passed && (
+          leagueSamples.length === 0 ||
+          results[results.length - 1]?.leagueConfirmed === true
+        )) break;
+      }
+    }
+  }
+
+  return results.sort((a, b) => b.frequency - a.frequency);
+              }
 // V83 - MOTORE ANOMALIE AVANZATO
 for (const type of [
   "corners",
