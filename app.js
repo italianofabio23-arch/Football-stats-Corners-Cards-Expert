@@ -2919,6 +2919,7 @@ const upcomingMatches = matches.filter((match) => {
 });
 
 const enrichedMatches = [];
+const expertMode = document.getElementById("v87ExpertMode")?.checked === true;
 
 for (let i = 0; i < upcomingMatches.length; i++) {
 
@@ -2927,7 +2928,7 @@ for (let i = 0; i < upcomingMatches.length; i++) {
   }
 
   const analyzed = await enrichMatchWithCornerCardData(
-    upcomingMatches[i]
+        upcomingMatches[i], expertMode
   );
 
   if (v6SearchMetrics?.guardianStop) {
@@ -9843,7 +9844,7 @@ const markets = marketMap[type] || [];
     Math.min(100, Math.round(confidence))
   );
 }
-async function enrichMatchWithCornerCardData(match) {
+async function enrichMatchWithCornerCardData(match, expertMode = false) {
   try {
     const sourceGame = match.raw || match;
 
@@ -10120,7 +10121,7 @@ try {
 }
 
 if (
-  getStrategyKey() === "cards" &&
+    expertMode && getStrategyKey() === "cards" &&
   remainingApi >= 26 &&
   !v6SearchMetrics?.guardianStop
 ) {
@@ -10342,7 +10343,7 @@ const hasCardAnomalies = realAnomalies.some(a =>
     
 // V83 - SMART REFEREE PRIORITY
 if (
-  refereeName.trim() &&
+    expertMode && refereeName.trim() &&
   (
     hasCardAnomalies ||
     getStrategyKey() === "cards"
