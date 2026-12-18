@@ -12059,7 +12059,13 @@ function renderCornerTotalDiagnosticV851(matches) {
               Campionato: ${fmt(d.league)}
 
               <br>
-
+              <small style="display:block;color:#94a3b8;margin:6px 0;">
+                <strong>Ultime 5 valide</strong><br>
+                Casa: ${fmt(d.homeLast5)} | Ospite: ${fmt(d.awayLast5)}<br>
+                <strong>Ultime 10 valide</strong><br>
+                Casa: ${fmt(d.homeLast10)} | Ospite: ${fmt(d.awayLast10)}<br>
+                Scontri diretti: ${fmt(d.h2h)}
+              </small>
               Scostamento:
               ${d.gap === null
                 ? "N/D"
