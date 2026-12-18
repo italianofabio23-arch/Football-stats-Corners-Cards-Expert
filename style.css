@@ -359,3 +359,58 @@ button {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* V87 CLEAN EDITION */
+
+.hero {
+  padding: 10px 4px;
+}
+
+.hero h1 {
+  font-size: clamp(24px, 5vw, 36px);
+}
+
+#searchBtn {
+  margin-top: 0;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.league-grid.v87-leagues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
+}
+
+.v87-leagues label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  min-width: 0;
+  padding: 8px 4px;
+  gap: 3px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.v87-leagues label span {
+  font-size: 24px;
+}
+
+.v87-leagues input {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 13px;
+  height: 13px;
+  accent-color: #38bdf8;
+}
+
+.v87-leagues label:has(input:checked) {
+  border-color: #38bdf8;
+  background: #162a40;
+}
